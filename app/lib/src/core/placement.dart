@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'catalog.dart';
 import 'design.dart';
 import 'geometry.dart';
@@ -11,6 +13,23 @@ enum PlacementIssue {
 
   const PlacementIssue(this.messageAr);
   final String messageAr;
+}
+
+/// Where someone walking through the flat stands and what they look at, cm.
+class Viewpoint {
+  const Viewpoint(this.x, this.y, this.lookX, this.lookY);
+  final double x, y, lookX, lookY;
+
+  /// How far a piece is from what they look at. Standing where the piece would
+  /// go counts as far away.
+  double distanceTo(PlacedItem i) {
+    final b = i.bounds;
+    final dx = math.max(0.0, math.max(b.x0 - lookX, lookX - b.x1));
+    final dy = math.max(0.0, math.max(b.y0 - lookY, lookY - b.y1));
+    final off = math.sqrt(dx * dx + dy * dy) + 0.2 * ((i.x - lookX).abs() + (i.y - lookY).abs());
+    final underfoot = !i.type.isRug && i.type.z < 180 && i.footprint.any((r) => r.inflate(30).contains(x, y));
+    return off + (underfoot ? 1e5 : 0);
+  }
 }
 
 /// The single place that decides where furniture may stand. The 2D editor and
@@ -204,16 +223,29 @@ class PlacementRules {
     return null;
   }
 
-  static const _centred = {'rug', 'chandelier', 'ceiling_fan', 'dining_set', 'table'};
+  /// The free spot in [room] nearest to what a person standing in it looks at,
+  /// but not on top of them.
+  PlacedItem? findSpotNear(
+    Viewpoint view,
+    Room room,
+    String id,
+    FurnitureType type,
+    List<PlacedItem> others,
+  ) => _spotIn(room, id, type, others, view: view);
 
-  PlacedItem? _spotIn(Room room, String id, FurnitureType type, List<PlacedItem> others) {
+  static const _centred = {'rug', 'chandelier', 'ceiling_fan', 'dining_set', 'table', 'nest_tables'};
+
+  PlacedItem? _spotIn(Room room, String id, FurnitureType type, List<PlacedItem> others, {Viewpoint? view}) {
     if (type.onTop) {
-      final spot = _spotOnTop(room, id, type, others);
+      final spot = _spotOnTop(room, id, type, others, view);
       if (spot != null) return spot;
     }
     PlacedItem? best;
     var bestCost = double.infinity;
-    void consider(PlacedItem candidate, double cost) {
+    void consider(PlacedItem candidate, double usual) {
+      // Windows still matter to someone standing in the room; the middle of
+      // the wall does not.
+      final cost = view == null ? usual : view.distanceTo(candidate) + (usual >= 1000 ? 1000 : 0);
       if (cost >= bestCost || check(candidate, others) != null) return;
       // A spot in a door's way is the last resort.
       final clear = doorsInTheWay(candidate).isEmpty && _hit(plan.slidingWalkways, candidate).isEmpty;
@@ -225,12 +257,14 @@ class PlacementRules {
     }
 
     if (_centred.contains(type.shape)) {
-      final c = room.outline.rects.reduce((a, b) => a.area >= b.area ? a : b);
+      final reach = view == null ? 120.0 : 250.0;
+      final middle = room.outline.rects.reduce((a, b) => a.area >= b.area ? a : b);
+      final (cx, cy) = view == null ? (middle.cx, middle.cy) : (view.lookX, view.lookY);
       for (var turns = 0; turns < 2; turns++) {
-        for (var dx = -120.0; dx <= 120; dx += 10) {
-          for (var dy = -120.0; dy <= 120; dy += 10) {
+        for (var dx = -reach; dx <= reach; dx += 10) {
+          for (var dy = -reach; dy <= reach; dy += 10) {
             consider(
-              PlacedItem(id: id, type: type, x: c.cx + dx, y: c.cy + dy, quarterTurns: turns),
+              PlacedItem(id: id, type: type, x: cx + dx, y: cy + dy, quarterTurns: turns),
               dx.abs() + dy.abs() + turns,
             );
           }
@@ -262,11 +296,14 @@ class PlacementRules {
   }
 
   /// A free place on a counter or table in the room, facing the same way.
-  PlacedItem? _spotOnTop(Room room, String id, FurnitureType type, List<PlacedItem> others) {
+  PlacedItem? _spotOnTop(Room room, String id, FurnitureType type, List<PlacedItem> others, Viewpoint? view) {
     final surfaces = [
       for (final o in others)
         if (o.type.isSurface && o.type.top <= 130 && roomOf(o) == room) o,
-    ]..sort((a, b) => b.type.w.compareTo(a.type.w));
+    ];
+    view == null
+        ? surfaces.sort((a, b) => b.type.w.compareTo(a.type.w))
+        : surfaces.sort((a, b) => view.distanceTo(a).compareTo(view.distanceTo(b)));
     for (final s in surfaces) {
       for (final at in const [0.0, -0.25, 0.25, -0.5, 0.5]) {
         final room = s.type.w - type.w, back = (s.type.d - type.d) / 2;

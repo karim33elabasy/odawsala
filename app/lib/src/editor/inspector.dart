@@ -89,6 +89,15 @@ class _InspectorState extends State<Inspector> {
           onChanged: (v) => _c.resizeTo(m, v),
           onDone: _c.endResize,
         ),
+      for (final o in item.type.optionList.where((o) => o.isLength))
+        _MeasureRow(
+          key: ValueKey((item.id, o.id)),
+          label: o.nameAr,
+          value: item.type.options[o.id]!,
+          range: (o.lo, o.hi),
+          onChanged: (v) => _c.stretchTo(o, v),
+          onDone: _c.endResize,
+        ),
       if (item.type.onTop)
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -100,8 +109,28 @@ class _InspectorState extends State<Inspector> {
     ],
   );
 
-  Widget _designs(PlacedItem item) => GridView.builder(
-    padding: const EdgeInsets.all(12),
+  Widget _designs(PlacedItem item) => CustomScrollView(
+    slivers: [
+      SliverPadding(padding: const EdgeInsets.all(12), sliver: _designGrid(item)),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        sliver: SliverList.list(
+          children: [
+            for (final o in item.type.optionList.where((o) => !o.isLength))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _chips(o.nameAr, [
+                  for (final (i, name) in o.choices.indexed)
+                    (name, item.type.options[o.id] == o.first + i, () => _c.optionSelected(o, o.first + i)),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _designGrid(PlacedItem item) => SliverGrid.builder(
     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
       maxCrossAxisExtent: 130,
       mainAxisExtent: 118,

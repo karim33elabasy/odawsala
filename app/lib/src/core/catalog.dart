@@ -41,6 +41,7 @@ class FurnitureType {
     required this.essential,
     required this.keywords,
     required this.design,
+    this.options = const {},
     this._base,
   });
 
@@ -50,6 +51,7 @@ class FurnitureType {
     if (designs == null) throw FormatException('Unknown shape: $shape');
     final design = j['design'] as String?;
     double n(String k) => (j[k] as num? ?? 0).toDouble();
+    final options = j['options'] as Map<String, dynamic>? ?? const {};
     return FurnitureType(
       id: j['id'] as String,
       nameAr: j['name_ar'] as String,
@@ -64,6 +66,10 @@ class FurnitureType {
       onTop: j['on_top'] as bool? ?? false,
       essential: j['essential'] as bool? ?? false,
       keywords: j['keywords'] as String? ?? '',
+      options: {
+        for (final o in shapeOptions[shape] ?? const <ShapeOption>[])
+          o.id: (options[o.id] as num?)?.toDouble() ?? o.initial,
+      },
       design: design == null
           ? designs.first
           : designs.firstWhere(
@@ -89,6 +95,9 @@ class FurnitureType {
   final bool essential;
   final String keywords;
   final ShapeDesign design;
+
+  /// A value for each of the shape's [ShapeOption]s.
+  final Map<String, double> options;
   final FurnitureType? _base;
 
   /// The catalogue entry this came from.
@@ -98,11 +107,16 @@ class FurnitureType {
   bool get isRug => shape == 'rug';
   List<ShapeDesign> get designs => shapeDesigns[shape]!;
 
-  late final List<ShapePart> parts = buildParts(design, (w, d, h), (base.w, base.d, base.h));
+  late final List<ShapePart> parts = buildParts(design, (w, d, h), (base.w, base.d, base.h), options);
+
+  List<ShapeOption> get optionList => shapeOptions[shape] ?? const [];
 
   static const _surfaces = {
     'table',
     'round_table',
+    'nest_tables',
+    'console',
+    'accent_table',
     'dining_set',
     'media_unit',
     'sideboard',
@@ -119,7 +133,14 @@ class FurnitureType {
   /// Whether an [onTop] piece can stand on this one.
   bool get isSurface => _surfaces.contains(shape);
 
-  FurnitureType _with({double? w, double? d, double? h, double? z, ShapeDesign? design}) => FurnitureType(
+  FurnitureType _with({
+    double? w,
+    double? d,
+    double? h,
+    double? z,
+    ShapeDesign? design,
+    Map<String, double>? options,
+  }) => FurnitureType(
     id: id,
     nameAr: nameAr,
     categoryId: categoryId,
@@ -134,6 +155,7 @@ class FurnitureType {
     essential: essential,
     keywords: keywords,
     design: design ?? this.design,
+    options: options ?? this.options,
     base: base,
   );
 
@@ -171,6 +193,8 @@ class FurnitureType {
 
   FurnitureType designed(ShapeDesign design) => _with(design: design);
 
+  FurnitureType withOption(ShapeOption o, double value) => _with(options: {...options, o.id: o.clamp(value)});
+
   bool get customised => _base != null && toJson().isNotEmpty;
 
   /// What differs from the catalogue entry.
@@ -178,6 +202,11 @@ class FurnitureType {
     for (final m in Measure.values)
       if (measure(m) != base.measure(m)) m.name: measure(m),
     if (design != base.design) 'design': design.id,
+    if (options.entries.any((e) => base.options[e.key] != e.value))
+      'options': {
+        for (final e in options.entries)
+          if (base.options[e.key] != e.value) e.key: e.value,
+      },
   };
 
   /// Applies what [toJson] wrote. A design that no longer exists is ignored.
@@ -185,8 +214,20 @@ class FurnitureType {
     double? n(Measure m) => (j[m.name] as num?)?.toDouble();
     final chosen = designs.where((d) => d.id == j['design']).firstOrNull;
     final size = [for (final m in Measure.values) n(m)];
-    if (chosen == null && size.every((v) => v == null)) return this;
-    return _with(w: size[0], d: size[1], h: size[2], z: size[3], design: chosen);
+    final set = j['options'] as Map<String, dynamic>? ?? const {};
+    if (chosen == null && set.isEmpty && size.every((v) => v == null)) return this;
+    return _with(
+      w: size[0],
+      d: size[1],
+      h: size[2],
+      z: size[3],
+      design: chosen,
+      options: {
+        ...options,
+        for (final o in optionList)
+          if (set[o.id] is num) o.id: o.clamp((set[o.id] as num).toDouble()),
+      },
+    );
   }
 
   /// The surface the item's main colour goes on.
@@ -220,15 +261,18 @@ class FurnitureType {
   ];
 
   /// Floor area the piece really occupies, centred on the origin.
-  late final List<RectCm> footprint = switch (shape) {
-    'corner_sofa_left' || 'corner_sofa_right' => [
-      RectCm(-w / 2, d / 2 - cornerSofaDepth, w / 2, d / 2),
-      shape == 'corner_sofa_left'
-          ? RectCm(-w / 2, -d / 2, -w / 2 + cornerSofaDepth, d / 2 - cornerSofaDepth)
-          : RectCm(w / 2 - cornerSofaDepth, -d / 2, w / 2, d / 2 - cornerSofaDepth),
-    ],
-    _ => [RectCm.centered(0, 0, w, d)],
-  };
+  late final List<RectCm> footprint = shape == 'corner_sofa' ? _corner() : [RectCm.centered(0, 0, w, d)];
+
+  List<RectCm> _corner() {
+    final (:seat, :leg) = cornerSizes(w, d, options);
+    final front = d / 2 - seat;
+    return [
+      RectCm(-w / 2, front, w / 2, d / 2),
+      options['side'] == 0
+          ? RectCm(-w / 2, -d / 2, -w / 2 + leg, front)
+          : RectCm(w / 2 - leg, -d / 2, w / 2, front),
+    ];
+  }
 }
 
 class Catalog {

@@ -32,8 +32,14 @@ void main() {
     expect(types(), ['ping']);
     sent.clear();
     link.onMessage('{"type":"ready"}');
-    expect(types(), ['load', 'paint', 'floor', 'doors', 'put', 'select', 'camera']);
+    expect(types(), ['load', 'paint', 'floor', 'doors', 'put', 'select', 'walls', 'camera']);
     expect(sent.first['scene']['solids'], isNotEmpty);
+    // The way out through the entrance is shut to walkers.
+    final out = plan.openings.firstWhere((o) => o.id == 'D01').rect;
+    expect(
+      (sent.first['scene']['barriers'] as List).any((b) => b['x'] == out.cx && b['y'] == out.cy),
+      isTrue,
+    );
   });
 
   test('changes are sent as small updates', () {
@@ -84,6 +90,21 @@ void main() {
     expect(sent.single['rooms'], [
       {'room': 'kitchen', 'color': '#FFFFFF', 'finish': 'checker'},
     ]);
+  });
+
+  test('tapping a floor picks its room, and walking follows the walker', () {
+    link.onMessage('{"type":"ready"}');
+    link.onMessage('{"type":"tap","id":"","hit":true,"x":520,"y":1100}');
+    expect(c.selectedRoomId, plan.roomAt(520, 1100)!.id);
+    // Late news from a walk that has ended is ignored.
+    link.onMessage('{"type":"at","x":150,"y":480,"lookX":150,"lookY":560}');
+    expect(c.selectedRoomId, plan.roomAt(520, 1100)!.id);
+    link.setCamera(CameraMode.walk);
+    link.onMessage('{"type":"at","x":150,"y":480,"lookX":150,"lookY":560}');
+    expect(c.selectedRoomId, 'kitchen');
+    sent.clear();
+    link.setWallHeight(200);
+    expect(sent.single, {'type': 'walls', 'h': 200.0});
   });
 
   test('stops after dispose', () {

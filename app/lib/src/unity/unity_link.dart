@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../core/design.dart';
 import '../core/catalog.dart';
 import '../core/floors.dart';
+import '../core/placement.dart';
 import '../core/scene_builder.dart';
 import '../editor/editor_controller.dart';
 
@@ -12,8 +13,8 @@ enum CameraMode { orbit, walk }
 ///
 /// Protocol (JSON strings, see docs/ARCHITECTURE.md):
 ///   Flutter -> Unity: ping, load, put, move, remove, select, paint, floor,
-///     doors, camera, walk
-///   Unity -> Flutter: ready, tap, drag, drop, door, near
+///     doors, camera, walls, walk
+///   Unity -> Flutter: ready, tap, drag, drop, door, near, at
 class UnityLink {
   UnityLink(this.controller, this._send) {
     controller.addListener(_sync);
@@ -26,13 +27,21 @@ class UnityLink {
 
   bool _ready = false;
   CameraMode _mode = CameraMode.orbit;
+  double _wallCm = defaultWallCm;
+
+  /// How high the walls stand when looking in from above.
+  static const double defaultWallCm = 120;
   final Map<String, (PlacedItem, bool)> _sent = {};
   Map<String, int> _sentPaint = {};
   final Map<String, Floor> _sentFloors = {};
   final Map<String, (bool, bool, bool)> _sentDoors = {};
   String? _sentSelection;
 
-  void dispose() => controller.removeListener(_sync);
+  void dispose() {
+    controller
+      ..removeListener(_sync)
+      ..walkTo(null);
+  }
 
   void _post(Map<String, dynamic> message) => _send(jsonEncode(message));
 
@@ -44,6 +53,7 @@ class UnityLink {
       case 'tap':
         final id = m['id'] as String? ?? '';
         controller.selectItem(id.isEmpty ? null : id);
+        if (id.isEmpty && _mode == CameraMode.orbit) _tapFloor(m);
       case 'drag':
         controller.dragTo(m['id'] as String, (m['x'] as num).toDouble(), (m['y'] as num).toDouble());
       case 'drop':
@@ -52,6 +62,9 @@ class UnityLink {
         controller
           ..selectDoor(m['id'] as String)
           ..toggleDoor(m['id'] as String);
+      case 'at':
+        double n(String k) => (m[k] as num).toDouble();
+        if (_mode == CameraMode.walk) controller.walkTo(Viewpoint(n('x'), n('y'), n('lookX'), n('lookY')));
       case 'near':
         _near(m['id'] as String? ?? '');
     }
@@ -66,8 +79,21 @@ class UnityLink {
     }
   }
 
+  /// Picks the room, as a tap on the 2D plan does.
+  void _tapFloor(Map<String, dynamic> m) {
+    if (m['hit'] != true) return controller.selectRoom(null);
+    final room = controller.plan.roomAt((m['x'] as num).toDouble(), (m['y'] as num).toDouble());
+    controller.selectRoom(room != null && room.furnishable ? room.id : null);
+  }
+
+  void setWallHeight(double cm) {
+    _wallCm = cm;
+    if (_ready) _post({'type': 'walls', 'h': cm});
+  }
+
   void setCamera(CameraMode mode) {
     _mode = mode;
+    if (mode == CameraMode.orbit) controller.walkTo(null);
     if (_ready) _post({'type': 'camera', 'mode': mode.name});
   }
 
@@ -85,6 +111,7 @@ class UnityLink {
     _ready = true;
     _post({'type': 'load', 'scene': ApartmentScene.build(controller.plan).toJson()});
     _sync();
+    setWallHeight(_wallCm);
     setCamera(_mode);
   }
 

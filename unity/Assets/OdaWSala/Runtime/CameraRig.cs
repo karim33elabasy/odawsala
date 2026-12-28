@@ -13,9 +13,14 @@ namespace OdaWSala
     {
         enum Gesture { None, Pending, Look, MoveItem, Pinch }
 
+        const int Touchable = Physics.DefaultRaycastLayers & ~(1 << ApartmentView.BarrierLayer);
         const float EyeHeight = 1.6f, WalkSpeed = 1.7f, DoorReach = 1.6f;
 
-        public Action<string> Tapped;
+        /// <summary>A piece's id, or none, and the place on it, the floor or a wall.</summary>
+        public Action<string, Vector3?> Tapped;
+
+        /// <summary>Where the walker stands and the spot they look at.</summary>
+        public Action<Vector3, Vector3> Walked;
         public Action<string, Vector3> ItemDragged;
         public Action ItemPicked;
         public Action ItemDropped;
@@ -32,9 +37,13 @@ namespace OdaWSala
         Vector3 _target;
         float _yaw = 20, _pitch = 58, _distance = 14;
         float _walkYaw, _walkPitch;
+        Spawn _spawn;
+        Vector3 _toldAt;
+        float _toldYaw, _nextTell;
 
         Gesture _gesture;
         Vector2 _start, _last;
+        Vector3? _touched;
         FurnitureView _pressed;
         DoorView _pressedDoor;
         string _near = "";
@@ -69,19 +78,30 @@ namespace OdaWSala
             _distance = Mathf.Max(flat.size.x, flat.size.z) * 1.35f;
             _yaw = 20;
             _pitch = 58;
+            _spawn = spawn;
+            StandAtEntrance();
+        }
+
+        void StandAtEntrance()
+        {
+            if (_spawn == null) return;
             _body.enabled = false;
-            _body.transform.position = ApartmentView.ToWorld(spawn.x, spawn.y, 1);
+            _body.transform.position = ApartmentView.ToWorld(_spawn.x, _spawn.y, 5);
             _body.enabled = _walking;
-            _walkYaw = spawn.yaw;
+            _walkYaw = _spawn.yaw;
             _walkPitch = 5;
+            _nextTell = 0;
+            _toldAt = Vector3.positiveInfinity;
         }
 
         public void SetWalking(bool walking)
         {
             CancelGesture();
+            bool starting = walking && !_walking;
             _walking = walking;
             _stick = Vector2.zero;
             _body.enabled = walking;
+            if (starting) StandAtEntrance();
             _camera.fieldOfView = walking ? 68 : 42;
             if (!walking) SetNear("");
         }
@@ -100,7 +120,10 @@ namespace OdaWSala
             var t = _camera.transform;
             if (_walking)
             {
+                // Barriers close every way out; this is for whatever slips past them.
+                if (_body.transform.position.y < -0.5f) StandAtEntrance();
                 SetNear(DoorAhead());
+                TellWhere();
                 var turn = Quaternion.Euler(0, _walkYaw, 0);
                 _body.SimpleMove(turn * new Vector3(_stick.x, 0, _stick.y) * WalkSpeed);
                 t.SetPositionAndRotation(
@@ -134,6 +157,21 @@ namespace OdaWSala
                 id = door.Id;
             }
             return id;
+        }
+
+        void TellWhere()
+        {
+            var at = _body.transform.position;
+            bool moved = !((at - _toldAt).sqrMagnitude < 0.04f) || Mathf.Abs(Mathf.DeltaAngle(_walkYaw, _toldYaw)) > 10;
+            if (!moved || Time.unscaledTime < _nextTell) return;
+            _toldAt = at;
+            _toldYaw = _walkYaw;
+            _nextTell = Time.unscaledTime + 0.15f;
+            // Up to two metres ahead, or as far as the wall in between.
+            var ahead = Quaternion.Euler(0, _walkYaw, 0) * Vector3.forward;
+            float reach = Physics.Raycast(at + Vector3.up * EyeHeight, ahead, out var hit, 2, Touchable,
+                QueryTriggerInteraction.Ignore) ? Mathf.Max(0, hit.distance - 0.1f) : 2;
+            Walked(at, at + ahead * reach);
         }
 
         void SetNear(string id)
@@ -212,8 +250,11 @@ namespace OdaWSala
             _gesture = Gesture.Pending;
             _pressed = null;
             _pressedDoor = null;
-            if (!Physics.Raycast(_camera.ScreenPointToRay(at), out var hit, 100, Physics.DefaultRaycastLayers,
+            _touched = null;
+            if (!Physics.Raycast(_camera.ScreenPointToRay(at), out var hit, 100, Touchable,
                     QueryTriggerInteraction.Collide)) return;
+            // A little off the surface, so a tapped wall counts as its room.
+            _touched = hit.point + hit.normal * 0.05f;
             _pressed = hit.collider.GetComponent<FurnitureView>();
             _pressedDoor = hit.collider.GetComponentInParent<DoorView>();
             if (_pressed == null) return;
@@ -255,7 +296,7 @@ namespace OdaWSala
         void Release()
         {
             if (_gesture == Gesture.Pending && _pressedDoor != null) DoorTapped(_pressedDoor.Id);
-            else if (_gesture == Gesture.Pending) Tapped(_pressed == null ? "" : _pressed.Id);
+            else if (_gesture == Gesture.Pending) Tapped(_pressed == null ? "" : _pressed.Id, _touched);
             CancelGesture();
         }
 

@@ -45,11 +45,17 @@ JSON strings to `FlatBridge.Receive`:
 | `paint` | `rooms: [{room, color}]` | |
 | `floor` | `rooms: [{room, color, finish}]` | `finish` is a `FloorKind`; `threshold` is the floor under doors |
 | `doors` | `doors: [{id, open, end, positive}]` | `end`: hinged at the higher end; `positive`: opens towards higher coordinates |
+| `walls` | `h` | Height of the walls in cm in the view from above; walking always shows them whole |
 | `camera` | `mode: orbit \| walk` | orbit cuts the walls at 120 cm |
 | `walk` | `x y` | joystick, -1..1 |
 
 From Unity: `ready`, `tap {id}`, `drag {id, x, y}`, `drop`, `door {id}` (a door was tapped),
-`near {id}` (the door the walker stands at, empty when none). During a drag Unity never
+`near {id}` (the door the walker stands at, empty when none),
+`at {x, y, lookX, lookY}` (where the walker is and what they look at; new pieces go there).
+A `tap` with no id carries `hit, x, y`, which picks the room.
+
+The scene's `barriers` are invisible boxes in every opening that leads out of the flat.
+A walk always starts at the entrance. During a drag Unity never
 moves the piece itself (it only shows the door areas): it shows the snapped position Flutter sends back.
 
 ## Builds without Unity
@@ -89,3 +95,9 @@ rebuilds the piece rather than stretching it; `buildParts` stretches only at siz
 design was not drawn for. A saved item keeps just what differs from the catalogue: size,
 design, material and colours. Pieces marked `on_top` stand on any surface under them and
 move with it.
+
+A shape may also have options (`shapeOptions`), such as the side, backrest and seat depth of
+the L-shaped sofa. They reach the design's builder and the footprint, and are saved like
+the size.
+
+Only metals and mirrors reflect their surroundings in 3D; everything else is matte.

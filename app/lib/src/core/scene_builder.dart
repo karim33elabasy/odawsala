@@ -92,6 +92,11 @@ class ApartmentScene {
           ...o.box.toJson(),
         },
     ],
+    // Ways out of the flat, which a walk must not take.
+    'barriers': [
+      for (final o in plan.openings)
+        if (plan.roomsBeside(o).length < 2) Box3(o.rect, 0, plan.ceiling).toJson(),
+    ],
     'doorZones': [for (final c in plan.doorClearances) Box3(c.rect, 0, 1).toJson()],
   };
 

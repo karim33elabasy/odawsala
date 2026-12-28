@@ -81,6 +81,7 @@ class _FurnitureTabState extends State<_FurnitureTab> with AutomaticKeepAliveCli
     _suggested: Icons.auto_awesome_outlined,
     _recent: Icons.history,
     'living': Icons.weekend_outlined,
+    'tables': Icons.table_bar_outlined,
     'dining': Icons.table_restaurant_outlined,
     'bedroom': Icons.bed_outlined,
     'kids': Icons.child_care_outlined,

@@ -2,6 +2,7 @@ import 'package:oda_w_sala/src/core/catalog.dart';
 import 'package:oda_w_sala/src/core/design.dart';
 import 'package:oda_w_sala/src/core/floors.dart';
 import 'package:oda_w_sala/src/core/placement.dart';
+import 'package:oda_w_sala/src/core/plan.dart';
 import 'package:oda_w_sala/src/core/shapes.dart';
 import 'package:oda_w_sala/src/editor/editor_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,22 +17,40 @@ void main() {
   PlacedItem put(String type, double x, double y, [int turns = 0, String id = 'a']) =>
       PlacedItem(id: id, type: catalog.find(type)!, x: x, y: y, quarterTurns: turns);
 
-  // Smallest, listed and largest size of every design.
+  // Listed size, then every mix of smallest and largest.
+  Iterable<FurnitureType> sizes(FurnitureType made) sync* {
+    yield made;
+    for (final pick in [
+      for (final w in const [0, 1])
+        for (final d in const [0, 1])
+          for (final h in const [0, 1]) {Measure.w: w, Measure.d: d, Measure.h: h},
+    ]) {
+      var v = made;
+      for (final m in made.measures.where((m) => m != Measure.z)) {
+        final (lo, hi) = v.range(m, plan.ceiling);
+        v = v.resized(m, pick[m] == 0 ? lo : hi);
+      }
+      yield v;
+    }
+  }
+
   Iterable<FurnitureType> variants(FurnitureType t) sync* {
-    for (final design in t.designs) {
-      final made = t.designed(design);
-      yield made;
-      for (final pick in [
-        for (final w in const [0, 1])
-          for (final d in const [0, 1])
-            for (final h in const [0, 1]) {Measure.w: w, Measure.d: d, Measure.h: h},
-      ]) {
-        var v = made;
-        for (final m in t.measures.where((m) => m != Measure.z)) {
-          final (lo, hi) = v.range(m, plan.ceiling);
-          v = v.resized(m, pick[m] == 0 ? lo : hi);
-        }
-        yield v;
+    var settings = [t];
+    for (final o in t.optionList) {
+      settings = [
+        for (final s in settings)
+          if (o.isLength) ...[
+            s.withOption(o, o.lo),
+            s.withOption(o, o.hi),
+          ] else
+            for (var i = 0; i < o.choices.length; i++) s.withOption(o, o.first + i),
+      ];
+    }
+    // Every mix of options on every design would be thousands; spread them out.
+    for (final (n, design) in t.designs.indexed) {
+      for (final s
+          in settings.length == 1 ? settings : [for (var i = n; i < settings.length; i += 7) settings[i]]) {
+        yield* sizes(s.designed(design));
       }
     }
   }
@@ -43,7 +62,7 @@ void main() {
       expect(listed.designs.length, greaterThan(1), reason: listed.shape);
       expect({for (final d in listed.designs) d.id}, hasLength(listed.designs.length));
       for (final t in variants(listed)) {
-        final what = '${t.shape}/${t.design.id} ${t.w}x${t.d}x${t.h}';
+        final what = '${t.shape}/${t.design.id} ${t.w}x${t.d}x${t.h} ${t.options}';
         for (final p in t.parts) {
           if (!(p.w > 0 && p.d > 0 && p.h > 0)) wrong.add('$what: empty part');
           if (p.z < -0.01) wrong.add('$what: below its base');
@@ -251,6 +270,58 @@ void main() {
       expect(c.selected!.x, closeTo(500, 10));
       expect(c.selected!.bounds.y1, closeTo(1190, 0.01));
       expect(c.recent.single.id, 'nightstand');
+    });
+
+    test('what a walker adds lands in the room they stand in, near what they look at', () {
+      final c = editor()..add(catalog.find('bed_160')!);
+      expect(rules.roomOf(c.selected!)!.type, RoomType.bedroom);
+      // In the middle kids' room, looking right.
+      final room = plan.roomAt(520, 720)!;
+      c.walkTo(const Viewpoint(480, 720, 600, 720));
+      for (final id in ['wardrobe_kids', 'nightstand', 'sofa_2', 'coffee_table', 'rug_kids', 'chandelier']) {
+        c.add(catalog.find(id)!);
+        expect(rules.roomOf(c.selected!), room, reason: id);
+        if (id == 'wardrobe_kids') {
+          expect(c.selected!.footprint.any((r) => r.inflate(20).contains(480, 720)), isFalse);
+        }
+      }
+      // What cannot fit there is refused, not sent to another room.
+      final count = c.items.length;
+      c.add(catalog.find('corner_left')!);
+      expect(c.items, hasLength(count));
+      expect(c.takeNotice(), contains(room.nameAr));
+      c.walkTo(null);
+      expect(c.selectedRoomId, room.id);
+    });
+
+    test('the next piece goes where the last one went, if it belongs there', () {
+      final c = editor()..addAt(catalog.find('nightstand')!, 520, 720);
+      final room = rules.roomOf(c.selected!);
+      c.add(catalog.find('chest')!);
+      expect(rules.roomOf(c.selected!), room);
+      c.add(catalog.find('coffee_table')!);
+      expect(rules.roomOf(c.selected!)!.type, RoomType.reception);
+    });
+
+    test('an L-shaped sofa can change sides and lose its side backrest', () {
+      Design? saved;
+      final c = editor((d) => saved = d)..add(catalog.find('corner_left')!);
+      ShapeOption option(String id) => c.selected!.type.optionList.firstWhere((o) => o.id == id);
+      double backs() => c.selected!.type.parts.where((p) => p.d > 100 && p.z + p.h > 75).length.toDouble();
+      expect(backs(), 1);
+      c.optionSelected(option('back'), 1);
+      expect(backs(), 0);
+      c.optionSelected(option('side'), 1);
+      expect(c.selected!.type.footprint.last.x1, c.selected!.type.w / 2);
+      c
+        ..stretchTo(option('leg'), 110)
+        ..endResize();
+      expect(c.selected!.type.footprint.last.w, 110);
+      final back = Design.fromJson(saved!.toJson(), catalog).items.single;
+      expect(back.type.options, c.selected!.type.options);
+      expect(back.looksLike(c.selected!), isTrue);
+      c.resetSelected();
+      expect(c.selected!.customised, isFalse);
     });
 
     test('floors and door swings are saved and undone', () {

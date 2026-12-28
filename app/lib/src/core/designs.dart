@@ -2,13 +2,47 @@ part of 'shapes.dart';
 
 /// One look a piece can have. The size is free in all of them.
 class ShapeDesign {
-  const ShapeDesign(this.id, this.nameAr, this.build, {this.color});
+  ShapeDesign(this.id, this.nameAr, ShapeBuilder build, {this.color})
+    : build = ((w, d, h, _) => build(w, d, h));
+  ShapeDesign.withOptions(this.id, this.nameAr, this.build) : color = null;
   final String id, nameAr;
 
   /// Colour it starts with, where the catalogue's would not suit it.
   final int? color;
-  final ShapeBuilder build;
+  final List<ShapePart> Function(double w, double d, double h, Map<String, double> options) build;
 }
+
+/// Something about a shape, besides its design and overall size, that the user
+/// can set: one of a few [choices], whose value is its index, or a length.
+class ShapeOption {
+  const ShapeOption.choice(this.id, this.nameAr, this.choices, {this.initial = 0}) : lo = 0, hi = 0;
+  const ShapeOption.length(this.id, this.nameAr, this.lo, this.hi, {required this.initial})
+    : choices = const [];
+
+  final String id, nameAr;
+  final List<String> choices;
+  final double lo, hi, initial;
+
+  bool get isLength => choices.isEmpty;
+
+  double clamp(double v) =>
+      isLength ? v.clamp(lo, hi) : v.roundToDouble().clamp(first, first + choices.length - 1);
+
+  /// The value of the first choice. Counts start at one.
+  double get first => id == 'seats' ? 1 : 0;
+}
+
+const Map<String, List<ShapeOption>> shapeOptions = {
+  'corner_sofa': [
+    ShapeOption.choice('side', 'مكان الضلع', ['شمال', 'يمين']),
+    ShapeOption.choice('back', 'شكل الضلع', ['بمسند ضهر', 'شيزلونج']),
+    ShapeOption.choice('arms', 'المساند الجانبية', ['الناحيتين', 'ناحية واحدة', 'من غير']),
+    ShapeOption.choice('seats', 'مقاعد الجنب الطويل', ['١', '٢', '٣', '٤'], initial: 2),
+    ShapeOption.choice('pillows', 'الخداديات', ['من غير', 'اتنين', 'كتير'], initial: 1),
+    ShapeOption.length('seat', 'عمق القعدة', 75, 120, initial: 88),
+    ShapeOption.length('leg', 'عرض الضلع', 65, 150, initial: 88),
+  ],
+};
 
 const _classic = 'كلاسيك', _modern = 'مودرن', _slats = 'شرايح خشب';
 
@@ -101,29 +135,118 @@ List<ShapePart> _floorSofa(double w, double d, double h) {
   ];
 }
 
-/// The corner sofa raised on legs, with a wooden or metal plinth.
-ShapeBuilder _cornerOn(Finish base, int side, {required bool pillows}) =>
-    (w, d, h) => [
-      for (final p in _cornerSofa(w, d, h, side))
-        if (p.z == 6)
-          ShapePart(p.kind, p.cx, p.cy, 4, p.w, p.d, 12, base, 1)
-        else if (p.kind != PartKind.cushion || p.finish == Finish.fabric || pillows)
-          p.kind == PartKind.cushion && !pillows
-              ? ShapePart(PartKind.box, p.cx, p.cy, p.z, p.w, p.d, p.h, p.finish, 4)
-              : p,
-      ..._cornerSofa(
-        w,
-        d,
-        h,
-        side,
-      ).where((p) => p.z == 6).map((p) => ShapePart(p.kind, p.cx, p.cy, 15, p.w, p.d, 11, Finish.fabric, 2)),
-    ];
+/// How deep the seat of an L-shaped sofa and how wide its side part really
+/// are, once they leave room for each other.
+({double seat, double leg}) cornerSizes(double w, double d, Map<String, double> o) =>
+    (seat: _min(o['seat']!, d - 40), leg: _min(o['leg']!, w - 70));
 
-List<ShapeDesign> _corner(int side) => [
-  ShapeDesign('classic', _classic, (w, d, h) => _cornerSofa(w, d, h, side)),
-  ShapeDesign('modern', _modern, _cornerOn(Finish.metal, side, pillows: false)),
-  ShapeDesign('wood', 'قاعدة خشب', _cornerOn(Finish.wood, side, pillows: true)),
-];
+/// An L-shaped sofa: a long part along the back and a side part coming
+/// forward, which is a chaise longue when it has no backrest.
+ShapeDesign _corner(
+  String id,
+  String name, {
+  required Finish base,
+  double lift = 0,
+  bool loose = true,
+}) => ShapeDesign.withOptions(id, name, (w, d, h, o) {
+  const back = 22.0, arm = 16.0;
+  final side = o['side'] == 0 ? -1 : 1;
+  final chaise = o['back'] == 1;
+  final farArm = o['arms']! < 2, legArm = o['arms'] == 0 && !chaise;
+  final (:seat, :leg) = cornerSizes(w, d, o);
+  final n = o['seats']!.round();
+  final low = lift + 6, top = lift + 25;
+  final armHeight = _min(58, h - 12) - lift - 18;
+  final cushion = loose ? 18.0 : 16.0;
+
+  // Along the long part, from the free end to where the side part starts.
+  final from = farArm ? arm : 0.0, each = (w - leg - from) / n;
+  double along(double fromFreeEnd) => -side * (w / 2 - fromFreeEnd);
+  final seatY = d / 2 - (seat + back) / 2, seatD = seat - back;
+
+  final legEnd = legArm ? arm : 0.0;
+  final legLength = d - seat - legEnd;
+  final legSeats = (legLength / 75).round().clamp(1, 3);
+  final legX = side * (w / 2 - leg / 2);
+  final softX = side * (w / 2 - (chaise ? 0 : back) - (leg - (chaise ? 0 : back)) / 2);
+  final softW = leg - (chaise ? 0 : back);
+
+  return [
+    _box(0, d / 2 - seat / 2, low - 2, w, seat, 12, base, 1.5),
+    _box(legX, -seat / 2, low - 2, leg, d - seat, 12, base, 1.5),
+    _box(0, d / 2 - seat / 2, low + 9, w, seat, 11, Finish.fabric, 3),
+    _box(legX, -seat / 2, low + 9, leg, d - seat, 11, Finish.fabric, 3),
+    if (lift > 0)
+      for (final (x, y) in [
+        (along(6), d / 2 - 6),
+        (along(6), d / 2 - seat + 6),
+        (-along(6), d / 2 - 6),
+        (-along(6), -d / 2 + 6),
+        (-along(leg - 6), -d / 2 + 6),
+      ])
+        ShapePart(PartKind.leg, x, y, 0, 4, 4, low, Finish.darkWood),
+    // Backrests and arms.
+    _box(0, d / 2 - back / 2, low + 14, w, back, h - low - 14, Finish.fabric, 7),
+    if (!chaise)
+      _box(side * (w / 2 - back / 2), -back / 2, low + 14, back, d - back, h - low - 14, Finish.fabric, 7),
+    if (farArm) _box(along(arm / 2), d / 2 - seat / 2, low + 12, arm, seat - 2, armHeight, Finish.fabric, 6),
+    if (legArm) _box(legX, -d / 2 + arm / 2, low + 12, leg - 2, arm, armHeight, Finish.fabric, 6),
+    // Seats.
+    for (var i = 0; i < n; i++)
+      _box(along(from + each * (i + 0.5)), seatY, top - 6, each - 1, seatD, cushion, Finish.fabric, 5),
+    if (chaise)
+      _box(softX, -back / 2, top - 6, softW - 1, d - back - 1, cushion, Finish.fabric, 5)
+    else ...[
+      _box(softX, seatY, top - 6, softW - 1, seatD, cushion, Finish.fabric, 5),
+      for (var i = 0; i < legSeats; i++)
+        _box(
+          softX,
+          -d / 2 + legEnd + legLength / legSeats * (i + 0.5),
+          top - 6,
+          softW - 1,
+          legLength / legSeats - 1,
+          cushion,
+          Finish.fabric,
+          5,
+        ),
+    ],
+    // Loose back cushions.
+    if (loose) ...[
+      for (var i = 0; i < n; i++)
+        _cushion(
+          along(from + each * (i + 0.5)),
+          d / 2 - back - 6,
+          top + 9,
+          each - 2,
+          20,
+          h - top - 7,
+          Finish.fabric,
+        ),
+      _cushion(softX, d / 2 - back - 6, top + 9, softW - 4, 20, h - top - 7, Finish.fabric),
+      if (!chaise)
+        for (var i = 0; i < legSeats; i++)
+          _cushion(
+            side * (w / 2 - back - 6),
+            -d / 2 + legEnd + legLength / legSeats * (i + 0.5),
+            top + 9,
+            20,
+            legLength / legSeats - 2,
+            h - top - 7,
+            Finish.fabric,
+          ),
+    ],
+    // Throw pillows.
+    if (o['pillows']! > 0) ...[
+      _cushion(along(from + 21), d / 2 - back - 21, top + 11, 40, 15, 34, Finish.soft),
+      _cushion(-along((chaise ? 0 : back) + 22), d / 2 - back - 21, top + 11, 38, 15, 34, Finish.soft),
+    ],
+    if (o['pillows']! > 1) ...[
+      _cushion(along(from + 48), d / 2 - back - 25, top + 11, 32, 13, 27, Finish.wood),
+      if (!chaise)
+        _cushion(side * (w / 2 - back - 21), -d / 2 + legEnd + 22, top + 11, 15, 38, 34, Finish.soft),
+    ],
+  ];
+});
 
 // Tables ------------------------------------------------------------------
 
@@ -633,8 +756,12 @@ final Map<String, List<ShapeDesign>> shapeDesigns = {
       ],
     ),
   ],
-  'corner_sofa_left': _corner(-1),
-  'corner_sofa_right': _corner(1),
+  'corner_sofa': [
+    _corner('classic', _classic, base: Finish.fabric),
+    _corner('modern', _modern, base: Finish.metal, loose: false),
+    _corner('wood', 'قاعدة خشب', base: Finish.wood),
+    _corner('raised', 'على رجول', base: Finish.fabric, lift: 9),
+  ],
   'table': [
     ShapeDesign(
       'wood',
@@ -656,6 +783,135 @@ final Map<String, List<ShapeDesign>> shapeDesigns = {
     ),
     ShapeDesign('glass', 'زجاج ومعدن', _tableTop(top: Finish.glass, legs: Finish.main, shelf: true)),
     ShapeDesign('marble', 'رخام ودهبي', _tableTop(top: Finish.marble, legs: Finish.gold), color: 0xFFEFEBE4),
+    ShapeDesign(
+      'drawer',
+      'بأدراج',
+      _in(
+        Finish.grain,
+        (w, d, h) => [
+          ..._legs(w, d, h * 0.45, Finish.darkWood, t: 4, inset: 3),
+          _box(0, 1, h * 0.4, w - 3, d - 3, h * 0.6 - 3, Finish.main, 1),
+          for (final s in const [-1, 1]) ...[
+            _box(s * w * 0.24, -d / 2 + 1.2, h * 0.46, w * 0.44, 2, h * 0.4, Finish.main, 0.6),
+            _box(s * w * 0.24, -d / 2 + 0.6, h * 0.65, 14, 1, 1.6, Finish.gold, 0.3),
+          ],
+          _box(0, 0, h - 4, w, d, 4, Finish.main, 1.2),
+        ],
+      ),
+    ),
+    ShapeDesign(
+      'slab',
+      'لوح خشب ومعدن',
+      _in(
+        Finish.grain,
+        (w, d, h) => [
+          for (final s in const [-1, 1]) ...[
+            _box(s * w * 0.34, -d * 0.36, 0, 5, 3, h - 5, Finish.dark, 0.3),
+            _box(s * w * 0.34, d * 0.36, 0, 5, 3, h - 5, Finish.dark, 0.3),
+            _box(s * w * 0.34, 0, 0, 5, d * 0.74, 3, Finish.dark, 0.3),
+            _box(s * w * 0.34, 0, h - 8, 5, d * 0.74, 3, Finish.dark, 0.3),
+          ],
+          _box(0, 0, h - 6, w, d, 6, Finish.main, 2.5),
+        ],
+      ),
+    ),
+  ],
+  'nest_tables': [
+    for (final (id, name, top, legs, round, color) in const [
+      ('round', 'مدورة خشب', Finish.grain, Finish.dark, true, null),
+      ('marble', 'رخام ودهبي', Finish.marble, Finish.gold, true, 0xFFEFEBE4),
+      ('square', 'مربعة', Finish.grain, Finish.dark, false, null),
+    ])
+      ShapeDesign(id, name, (w, d, h) {
+        List<ShapePart> one(double cx, double cy, double tw, double td, double th) => [
+          for (final p in _tableTop(top: top, legs: legs, round: round)(tw, td, th))
+            ShapePart(p.kind, p.cx + cx, p.cy + cy, p.z, p.w, p.d, p.h, p.finish, p.bevel),
+        ];
+        return [
+          ...one(-w * 0.17, d * 0.12, w * 0.66, d * 0.76, h),
+          ...one(w * 0.24, -d * 0.2, w * 0.52, d * 0.6, h * 0.76),
+        ];
+      }, color: color),
+  ],
+  'console': [
+    ShapeDesign(
+      'classic',
+      _classic,
+      _in(
+        Finish.grain,
+        (w, d, h) => [
+          ..._legs(w, d, h - 3, Finish.main, t: 4.5, inset: 1),
+          _box(0, 1, h - 19, w - 5, d - 4, 16, Finish.main, 0.8),
+          for (final s in const [-1, 1]) ...[
+            _box(s * w * 0.235, -d / 2 + 1.2, h - 17, w * 0.43, 2, 12, Finish.main, 0.6),
+            _box(s * w * 0.235, -d / 2 + 0.6, h - 12, 12, 1, 1.6, Finish.gold, 0.3),
+          ],
+          _box(0, 0, h * 0.2, w - 5, d - 5, 2.5, Finish.main, 0.6),
+          _box(0, 0, h - 3.5, w, d, 3.5, Finish.main, 1.2),
+        ],
+      ),
+    ),
+    ShapeDesign(
+      'metal',
+      'خشب ومعدن',
+      _in(Finish.grain, _tableTop(top: Finish.main, legs: Finish.dark, shelf: true)),
+    ),
+    ShapeDesign('marble', 'رخام ودهبي', _tableTop(top: Finish.marble, legs: Finish.gold), color: 0xFFEFEBE4),
+    ShapeDesign(
+      'columns',
+      'عمودين',
+      (w, d, h) => [
+        for (final s in const [-1, 1]) _cylOf(s * w * 0.32, 0, 0, w * 0.2, d * 0.72, h - 4, Finish.main),
+        _box(0, 0, h - 5, w, d, 5, Finish.main, 2),
+      ],
+    ),
+  ],
+  'accent_table': [
+    ShapeDesign(
+      'mushroom',
+      'مشروم',
+      (w, d, h) => [
+        _cylOf(0, 0, 0, w * 0.62, d * 0.62, 4, Finish.main),
+        _cylOf(0, 0, 3, w * 0.36, d * 0.36, h - 8, Finish.main),
+        _cylOf(0, 0, h - 6, w, d, 6, Finish.main),
+      ],
+    ),
+    ShapeDesign(
+      'tray',
+      'صينية دهبي',
+      (w, d, h) => [
+        for (final (x, y) in const [(-0.26, -0.26), (0.26, -0.26), (-0.26, 0.26), (0.26, 0.26)])
+          _cyl(x * w, y * d, 0, 2, h - 5, Finish.gold),
+        _cylOf(0, 0, h - 6, w, d, 5, Finish.gold),
+        _cylOf(0, 0, h - 1.2, w * 0.92, d * 0.92, 1.2, Finish.main),
+      ],
+    ),
+    ShapeDesign(
+      'cube',
+      'مكعب مفتوح',
+      _in(
+        Finish.grain,
+        (w, d, h) => [
+          _box(0, 0, 0, w, d, 3, Finish.main, 0.5),
+          for (final s in const [-1, 1]) _box(s * (w / 2 - 1.5), 0, 2, 3, d, h - 4, Finish.main, 0.5),
+          _box(0, d / 2 - 1, 2, w - 4, 2, h - 4, Finish.main, 0.3),
+          _box(0, 0, h - 3, w, d, 3, Finish.main, 0.5),
+          for (final (i, c) in const [Finish.wood, Finish.soft, Finish.leaf].indexed)
+            _box(-w * 0.28 + i * 4.2, d * 0.1, 3, 3.4, d * 0.55, h * 0.5, c, 0.3),
+        ],
+      ),
+    ),
+    ShapeDesign(
+      'stump',
+      'جذع شجرة',
+      _in(
+        Finish.grain,
+        (w, d, h) => [
+          _cylOf(0, 0, 0, w * 0.94, d * 0.94, h - 3, Finish.main),
+          _cylOf(0, 0, h - 4, w, d, 4, Finish.main),
+        ],
+      ),
+    ),
   ],
   'round_table': [
     ShapeDesign(
@@ -2033,9 +2289,10 @@ List<ShapePart> buildParts(
   ShapeDesign design,
   (double, double, double) size,
   (double, double, double) listed,
+  Map<String, double> options,
 ) {
   final (w, d, h) = size;
-  final parts = _raiseTrim(design.build(w, d, h), d);
+  final parts = _raiseTrim(design.build(w, d, h, options), d);
   final sound = parts.every(
     (p) =>
         p.w > 0 &&
@@ -2049,7 +2306,7 @@ List<ShapePart> buildParts(
   );
   if (sound || size == listed) return parts;
   final (w0, d0, h0) = listed;
-  return _fit(_raiseTrim(design.build(w0, d0, h0), d0), w0, d0, h0, w, d, h);
+  return _fit(_raiseTrim(design.build(w0, d0, h0, options), d0), w0, d0, h0, w, d, h);
 }
 
 /// Handles and displays lying exactly in the front surface would flicker or

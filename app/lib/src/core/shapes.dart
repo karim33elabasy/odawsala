@@ -222,63 +222,6 @@ List<ShapePart> _gilded(double w, double d, double h) {
   ];
 }
 
-List<ShapePart> _cornerSofa(double w, double d, double h, int side) {
-  const depth = cornerSofaDepth;
-  final x = side * (w / 2 - depth / 2);
-  final backY = d / 2 - depth / 2;
-  final seat = (w - depth - 16) / 2;
-  final retSeat = (d - depth - 14) / 2;
-  return [
-    _box(0, backY, 6, w, depth, 20, Finish.fabric, 4),
-    _box(x, -depth / 2, 6, depth, d - depth, 20, Finish.fabric, 4),
-    _box(0, d / 2 - 11, 20, w - 2, 22, h - 20, Finish.fabric, 7),
-    _box(side * (w / 2 - 11), 0, 20, 22, d - 2, h - 20, Finish.fabric, 7),
-    _box(-side * (w / 2 - 8), backY, 20, 16, depth - 2, 38, Finish.fabric, 6),
-    _box(x, -d / 2 + 7, 20, depth - 2, 14, 38, Finish.fabric, 6),
-    _box(side * (w / 2 - 22 - 33), d / 2 - 22 - 33, 25, 66, 66, 18, Finish.fabric, 5),
-    for (var i = 0; i < 2; i++) ...[
-      _box(
-        -side * (w / 2 - 16 - seat * (i + 0.5)),
-        backY - 9,
-        25,
-        seat - 1,
-        depth - 24,
-        18,
-        Finish.fabric,
-        5,
-      ),
-      _box(
-        x - side * 9,
-        -d / 2 + 14 + retSeat * (i + 0.5),
-        25,
-        depth - 24,
-        retSeat - 1,
-        18,
-        Finish.fabric,
-        5,
-      ),
-    ],
-    // Loose back cushions, then the throw pillows in front of them.
-    for (var i = 0; i < 2; i++) ...[
-      _cushion(-side * (w / 2 - 16 - seat * (i + 0.5)), d / 2 - 28, 40, seat - 2, 20, h - 38, Finish.fabric),
-      _cushion(
-        side * (w / 2 - 28),
-        -d / 2 + 14 + retSeat * (i + 0.5),
-        40,
-        20,
-        retSeat - 2,
-        h - 38,
-        Finish.fabric,
-      ),
-    ],
-    _cushion(side * (w / 2 - 55), d / 2 - 28, 40, 62, 20, h - 38, Finish.fabric),
-    _cushion(-side * (w / 2 - 40), d / 2 - 43, 42, 40, 16, 36, Finish.soft),
-    _cushion(side * (w / 2 - 43), -d / 2 + 38, 42, 16, 40, 36, Finish.soft),
-  ];
-}
-
-const double cornerSofaDepth = 88;
-
 List<ShapePart> _bed(double w, double d, double h) {
   final pillows = w >= 140 ? 2 : 1;
   final each = w / pillows;

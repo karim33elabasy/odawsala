@@ -29,6 +29,10 @@ class EditorController extends ChangeNotifier {
   String? _doorId;
   final Set<String> _openDoors = {};
   String? _notice;
+  Viewpoint? _view;
+
+  /// Where the user last put or moved something.
+  Room? _lastRoom;
 
   static const int _historyLimit = 100;
 
@@ -217,15 +221,29 @@ class EditorController extends ChangeNotifier {
   }
 
   void add(FurnitureType type) {
-    final room = _selectedRoomId == null ? null : plan.roomById(_selectedRoomId!);
+    var room = _selectedRoomId == null ? null : plan.roomById(_selectedRoomId!);
+    final view = _view;
+    if (view != null && room != null) {
+      for (final r in {room, ?plan.roomAt(view.lookX, view.lookY)}) {
+        if (!r.furnishable) continue;
+        final near = rules.findSpotNear(view, r, _newId(), type, _design.items);
+        if (near != null) return _insert(near);
+      }
+      // Nothing much fits in the corridor, so there it may go elsewhere.
+      if (room.type != RoomType.corridor) {
+        return _say('مفيش مكان فاضي في ${room.nameAr} يكفي «${type.nameAr}»');
+      }
+    } else if (room == null && type.rooms.contains(_lastRoom?.type)) {
+      room = _lastRoom;
+    }
     final spot = rules.findSpot(_newId(), type, _design.items, preferred: room);
     if (spot == null) {
       _say('مفيش مكان فاضي يكفي «${type.nameAr}»');
       return;
     }
     _insert(spot);
-    if (room != null && rules.roomOf(spot) != room) {
-      _say('«${type.nameAr}» مالهاش مكان في ${room.nameAr}، اتحطت في ${rules.roomOf(spot)!.nameAr}');
+    if (_selectedRoomId != null && rules.roomOf(spot) != room) {
+      _say('«${type.nameAr}» مالهاش مكان في ${room!.nameAr}، اتحطت في ${rules.roomOf(spot)!.nameAr}');
     }
   }
 
@@ -237,8 +255,20 @@ class EditorController extends ChangeNotifier {
     spot == null ? _say('«${type.nameAr}» مالهاش مكان هنا') : _insert(spot);
   }
 
+  /// Follows someone walking through the flat, so that what they add lands in
+  /// front of them. Null when they stop walking.
+  void walkTo(Viewpoint? view) {
+    _view = view;
+    final room = view == null ? null : plan.roomAt(view.x, view.y);
+    // In a doorway they are still in the room they came from.
+    if (room == null || !room.furnishable || room.id == _selectedRoomId) return;
+    _selectedRoomId = room.id;
+    notifyListeners();
+  }
+
   void _insert(PlacedItem item) {
     _selectedId = item.id;
+    _lastRoom = rules.roomOf(item);
     _doorId = null;
     _recent
       ..remove(item.type.base)
@@ -341,11 +371,21 @@ class EditorController extends ChangeNotifier {
 
   /// Shows the selected piece at a new size without committing to it, so it can
   /// follow a slider. A side that touches a wall stays there.
-  void resizeTo(Measure m, double value) {
+  void resizeTo(Measure m, double value) => _preview((t) => t.resized(m, value));
+
+  /// The same for a length that only this shape has.
+  void stretchTo(ShapeOption o, double value) => _preview((t) => t.withOption(o, value));
+
+  void optionSelected(ShapeOption o, double value) {
+    stretchTo(o, value);
+    endResize();
+  }
+
+  void _preview(FurnitureType Function(FurnitureType) change) {
     final source = _design.items.where((i) => i.id == _selectedId).firstOrNull;
     if (source == null) return;
     final from = _dragged ?? source;
-    final next = source.copyWith(type: from.type.resized(m, value));
+    final next = source.copyWith(type: change(from.type));
     final walls = rules.wallsTouched(source);
     final a = source.bounds, b = next.bounds;
     double hold(bool low, bool high, double atLow, double atHigh) => low == high ? 0 : (low ? atLow : atHigh);
@@ -417,6 +457,8 @@ class EditorController extends ChangeNotifier {
     if (item == null || _resizing) return;
     final issue = dragIssue;
     _dragged = null;
-    issue == null ? _replace(item) : _say(issue.messageAr);
+    if (issue != null) return _say(issue.messageAr);
+    _lastRoom = rules.roomOf(item);
+    _replace(item);
   }
 }

@@ -48,6 +48,7 @@ class PlacedItem {
       type.w == other.type.w &&
       type.d == other.type.d &&
       type.h == other.type.h &&
+      type.options.entries.every((e) => other.type.options[e.key] == e.value) &&
       effectiveColor == other.effectiveColor &&
       material == other.material &&
       accents.length == other.accents.length &&

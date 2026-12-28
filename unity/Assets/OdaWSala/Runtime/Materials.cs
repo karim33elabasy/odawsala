@@ -20,31 +20,20 @@ namespace OdaWSala
         public static Material Get(string color, string finish)
         {
             if (Cache.TryGetValue((color, finish), out var known)) return known;
-            var material = New(finish == "glass" || finish == "sheer");
+            var material = New(finish switch
+            {
+                "glass" or "sheer" => "FlatGlass",
+                "metal" or "gold" or "steel" or "mirror" => "FlatMetal",
+                _ => "FlatLit",
+            });
             SetColor(material, color);
+            // Everything else is matte: gloss read as fog over the furniture.
             var (smooth, metal) = finish switch
             {
-                "metal" => (0.7f, 0.8f),
-                "gold" => (0.65f, 0.7f),
-                "glass" => (0.9f, 0f),
-                "mirror" => (0.95f, 0.95f),
-                "white" => (0.55f, 0f),
-                "stone" => (0.6f, 0f),
-                "tile" or "smallTile" => (0.62f, 0f),
-                "marble" or "marbleTile" => (0.78f, 0f),
-                "steel" => (0.55f, 0.75f),
-                "screen" => (0.88f, 0f),
-                "leather" => (0.42f, 0f),
-                "velvet" => (0.28f, 0f),
-                "planks" or "herringbone" => (0.45f, 0f),
-                "terrazzo" or "checker" => (0.6f, 0f),
-                "cement" => (0.35f, 0f),
-                "concrete" => (0.25f, 0f),
-                "fabric" or "soft" or "sheer" or "carpet" => (0.05f, 0f),
-                "main" => (0.4f, 0f),
-                "dark" => (0.6f, 0f),
-                "wood" or "darkWood" or "grain" => (0.38f, 0f),
-                _ => (0.18f, 0f),
+                "metal" or "gold" => (0.55f, 0.45f),
+                "steel" => (0.4f, 0.3f),
+                "mirror" => (0.8f, 0.5f),
+                _ => (0f, 0f),
             };
             material.SetFloat(Smoothness, smooth);
             material.SetFloat(Metallic, metal);
@@ -138,9 +127,6 @@ namespace OdaWSala
                     var c = up > 0
                         ? Color.Lerp(new Color(0.72f, 0.69f, 0.64f), new Color(0.95f, 0.96f, 0.97f), up)
                         : Color.Lerp(new Color(0.72f, 0.69f, 0.64f), new Color(0.36f, 0.31f, 0.27f), -up * 1.5f);
-                    // A bright window on two opposite sides.
-                    bool side = face == CubemapFace.PositiveX || face == CubemapFace.NegativeX;
-                    if (side && Mathf.Abs(u) < 0.45f && v > -0.1f && v < 0.65f) c = Color.white;
                     colors[y * size + x] = c;
                 }
                 cube.SetPixels(colors, face);
@@ -150,12 +136,12 @@ namespace OdaWSala
         }
 
         /// <summary>A material the caller owns, for surfaces that get recoloured.</summary>
-        public static Material New(bool glass = false)
+        public static Material New(string kind = "FlatLit")
         {
             // Loaded from Resources so the build keeps the shader variants.
-            var material = new Material(Resources.Load<Material>(glass ? "FlatGlass" : "FlatLit"));
+            var material = new Material(Resources.Load<Material>(kind));
             material.SetColor(Emission, Color.black);
-            material.SetFloat(Smoothness, 0.12f);
+            material.SetFloat(Smoothness, 0);
             return material;
         }
 

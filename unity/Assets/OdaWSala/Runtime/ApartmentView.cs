@@ -13,7 +13,8 @@ namespace OdaWSala
             public Transform Transform;
         }
 
-        const float CutHeight = 120;
+        /// <summary>Built-in layer 4. Stops the walker; touches pass through.</summary>
+        public const int BarrierLayer = 4;
 
         readonly List<Piece> _cuttable = new List<Piece>();
         readonly Dictionary<string, Material> _paint = new Dictionary<string, Material>();
@@ -81,6 +82,14 @@ namespace OdaWSala
             }
 
             foreach (var b in scene.openings) Fill(b);
+
+            foreach (var b in scene.barriers)
+            {
+                var barrier = new GameObject("Barrier") { layer = BarrierLayer };
+                barrier.transform.SetParent(transform, false);
+                barrier.AddComponent<BoxCollider>();
+                Place(barrier.transform, b, b.h);
+            }
 
             _doorZones = new GameObject("DoorZones");
             _doorZones.transform.SetParent(transform, false);
@@ -216,16 +225,19 @@ namespace OdaWSala
                     Materials.SetColor(material, r.color);
         }
 
-        /// <summary>Cuts the walls low to look in from above, or shows them whole.</summary>
-        public void SetCutaway(bool cut)
+        /// <summary>
+        /// Opens the flat to look in from above, with walls up to a height in cm,
+        /// or closes it for walking.
+        /// </summary>
+        public void SetCutaway(bool cut, float wall)
         {
             foreach (var p in _cuttable)
             {
-                float height = cut ? Mathf.Min(p.Data.h, CutHeight - p.Data.z) : p.Data.h;
+                float height = cut ? Mathf.Min(p.Data.h, wall - p.Data.z) : p.Data.h;
                 p.Transform.gameObject.SetActive(height > 0);
                 if (height > 0) Place(p.Transform, p.Data, height);
             }
-            foreach (var door in _doors.Values) door.SetCut(cut ? CutHeight : float.MaxValue);
+            foreach (var door in _doors.Values) door.SetCut(cut ? wall : float.MaxValue);
             if (_ceiling != null) _ceiling.SetActive(!cut);
             if (_wall != null) Materials.SetColor(_wall, cut ? "#5B6462" : "#EDEAE3");
         }

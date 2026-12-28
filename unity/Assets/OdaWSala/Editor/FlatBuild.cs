@@ -63,20 +63,11 @@ namespace OdaWSala.EditorTools
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) throw new BuildFailedException("URP Lit shader not found; is URP installed?");
 
-            Save("FlatLit", () =>
-            {
-                var m = new Material(shader);
-                m.EnableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-                m.SetColor("_EmissionColor", Color.black);
-                // Keeps the shader variant with relief in the build.
-                m.EnableKeyword("_NORMALMAP");
-                m.SetTexture("_BumpMap", FlatNormal());
-                return m;
-            });
+            Save("FlatLit", () => Matte(Relief(new Material(shader))));
+            Save("FlatMetal", () => Relief(new Material(shader)));
             Save("FlatGlass", () =>
             {
-                var m = new Material(shader);
+                var m = Matte(new Material(shader));
                 m.SetFloat("_Surface", 1);
                 m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
                 m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
@@ -87,6 +78,27 @@ namespace OdaWSala.EditorTools
                 m.SetColor("_BaseColor", new Color(1, 1, 1, 0.35f));
                 return m;
             });
+        }
+
+        static Material Relief(Material m)
+        {
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            m.SetColor("_EmissionColor", Color.black);
+            // Keeps the shader variant with relief in the build.
+            m.EnableKeyword("_NORMALMAP");
+            m.SetTexture("_BumpMap", FlatNormal());
+            return m;
+        }
+
+        /// <summary>No highlights and no reflected surroundings.</summary>
+        static Material Matte(Material m)
+        {
+            m.SetFloat("_SpecularHighlights", 0);
+            m.SetFloat("_EnvironmentReflections", 0);
+            m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            return m;
         }
 
         static Texture2D FlatNormal()
@@ -106,7 +118,9 @@ namespace OdaWSala.EditorTools
         static void Save(string name, System.Func<Material> create)
         {
             string path = $"{ResourcesPath}/{name}.mat";
-            if (AssetDatabase.LoadAssetAtPath<Material>(path) == null) AssetDatabase.CreateAsset(create(), path);
+            // Always made afresh, so changes here reach projects prepared earlier.
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(create(), path);
         }
     }
 }

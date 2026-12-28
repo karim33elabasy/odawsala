@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_embed_unity/flutter_embed_unity.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../editor/editor_controller.dart';
 import '../theme.dart';
 import 'unity_link.dart';
+import 'wall_height.dart';
 
 /// Whether this build contains the exported Unity project. Set with
 /// `--dart-define=UNITY=true`; without it the native player is missing and
@@ -28,12 +30,25 @@ class Apartment3D extends StatefulWidget {
 class _Apartment3DState extends State<Apartment3D> {
   UnityLink? _link;
   CameraMode _mode = CameraMode.orbit;
+  double _wallCm = UnityLink.defaultWallCm;
+
+  /// A way of looking, so it is kept for the app and not with the design.
+  static const _wallKey = 'view.wall_cm';
+  final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
+
+  void _setWalls(double cm) {
+    setState(() => _wallCm = cm);
+    _link?.setWallHeight(cm);
+  }
 
   @override
   void initState() {
     super.initState();
     if (unityAvailable) {
       _link = UnityLink(widget.controller, (json) => sendToUnity('FlatBridge', 'Receive', json));
+      _prefs.getDouble(_wallKey).then((cm) {
+        if (cm != null && mounted) _setWalls(cm);
+      });
     }
   }
 
@@ -66,6 +81,19 @@ class _Apartment3DState extends State<Apartment3D> {
             },
           ),
         ),
+        if (_mode == CameraMode.orbit)
+          PositionedDirectional(
+            top: 12,
+            end: 12,
+            child: WallHeightControl(
+              value: _wallCm,
+              ceiling: widget.controller.plan.ceiling,
+              onChanged: (cm) {
+                _setWalls(cm);
+                _prefs.setDouble(_wallKey, cm);
+              },
+            ),
+          ),
         if (_mode == CameraMode.walk)
           Positioned(left: 20, bottom: 76, child: _Joystick(onChanged: link.walk)),
       ],

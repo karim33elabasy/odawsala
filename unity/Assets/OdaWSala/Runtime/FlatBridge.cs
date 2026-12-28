@@ -14,6 +14,8 @@ namespace OdaWSala
         ApartmentView _flat;
         CameraRig _camera;
         string _selected = "";
+        bool _walking;
+        float _wall = 120;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() => new GameObject("FlatBridge").AddComponent<FlatBridge>();
@@ -38,14 +40,22 @@ namespace OdaWSala
 
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = Materials.Surroundings();
-            RenderSettings.reflectionIntensity = 0.8f;
+            RenderSettings.reflectionIntensity = 0.5f; // Only metal reflects; see Materials.
 
             _flat = new GameObject("Flat").AddComponent<ApartmentView>();
             _flat.transform.SetParent(transform, false);
             _camera = new GameObject("CameraRig").AddComponent<CameraRig>();
             _camera.transform.SetParent(transform, false);
             _camera.SelectedId = () => _selected;
-            _camera.Tapped = id => Send(new Reply { type = "tap", id = id });
+            _camera.Tapped = (id, at) => Send(new Reply
+            {
+                type = "tap", id = id, hit = at.HasValue,
+                x = (at?.x ?? 0) * 100, y = (at?.z ?? 0) * 100,
+            });
+            _camera.Walked = (at, look) => Send(new Reply
+            {
+                type = "at", x = at.x * 100, y = at.z * 100, lookX = look.x * 100, lookY = look.z * 100,
+            });
             _camera.Doors = () => _flat.Doors;
             _camera.DoorTapped = id => Send(new Reply { type = "door", id = id });
             _camera.NearDoor = id => Send(new Reply { type = "near", id = id });
@@ -110,9 +120,13 @@ namespace OdaWSala
                     _flat.SetDoors(m.doors);
                     break;
                 case "camera":
-                    bool walking = m.mode == "walk";
-                    _flat.SetCutaway(!walking);
-                    _camera.SetWalking(walking);
+                    _walking = m.mode == "walk";
+                    _flat.SetCutaway(!_walking, _wall);
+                    _camera.SetWalking(_walking);
+                    break;
+                case "walls":
+                    _wall = m.h;
+                    if (!_walking) _flat.SetCutaway(true, _wall);
                     break;
                 case "walk":
                     _camera.SetStick(m.x, m.y);

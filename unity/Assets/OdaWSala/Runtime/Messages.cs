@@ -13,7 +13,7 @@ namespace OdaWSala
         public RoomColor[] rooms;
         public DoorState[] doors;
         public string id;
-        public float x, y, z;
+        public float x, y, z, h;
         public int turns;
         public bool ok;
         public bool rug;
@@ -26,7 +26,7 @@ namespace OdaWSala
     {
         public float ceiling;
         public Spawn spawn;
-        public BoxData[] solids, paints, floors, openings, doorZones;
+        public BoxData[] solids, paints, floors, openings, doorZones, barriers;
     }
 
     [Serializable]
@@ -70,6 +70,9 @@ namespace OdaWSala
     public class Reply
     {
         public string type, id;
-        public float x, y;
+
+        /// <summary>Whether x and y hold the place that was tapped.</summary>
+        public bool hit;
+        public float x, y, lookX, lookY;
     }
 }
