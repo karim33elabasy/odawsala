@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:farsh/src/core/catalog.dart';
-import 'package:farsh/src/core/plan.dart';
+import 'package:oda_w_sala/src/core/catalog.dart';
+import 'package:oda_w_sala/src/core/plan.dart';
 
 Map<String, dynamic> readJson(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;

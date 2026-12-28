@@ -74,17 +74,17 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(20),
             children: [
               const Text(
-                'فرش',
+                'أوضة وصالة',
                 style: TextStyle(
                   fontSize: 34,
                   height: 1.3,
                   fontWeight: FontWeight.w800,
-                  color: FarshColors.primary,
+                  color: AppColors.primary,
                 ),
               ),
               const Text(
                 'اختار شكل شقتك وابدأ الفرش',
-                style: TextStyle(fontSize: 16, color: FarshColors.muted),
+                style: TextStyle(fontSize: 16, color: AppColors.muted),
               ),
               for (final c in lib.categories) ...[
                 Padding(
@@ -103,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 24),
               const Text(
                 'المقاسات تقريبية ومش رسم رسمي. قيس شقتك قبل ما تشتري.',
-                style: TextStyle(color: FarshColors.muted, fontSize: 13),
+                style: TextStyle(color: AppColors.muted, fontSize: 13),
               ),
             ],
           );
@@ -124,7 +124,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 420),
     child: Material(
-      color: FarshColors.card,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -144,7 +144,7 @@ class _PlanCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
-                    Text(summary.summaryAr, style: const TextStyle(color: FarshColors.muted)),
+                    Text(summary.summaryAr, style: const TextStyle(color: AppColors.muted)),
                     const SizedBox(height: 10),
                     FilledButton(onPressed: onTap, child: const Text('ابدأ الفرش')),
                   ],

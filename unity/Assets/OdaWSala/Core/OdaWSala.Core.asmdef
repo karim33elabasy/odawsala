@@ -1,6 +1,6 @@
 {
-    "name": "Farsh.Core",
-    "rootNamespace": "Farsh",
+    "name": "OdaWSala.Core",
+    "rootNamespace": "OdaWSala",
     "references": [],
     "autoReferenced": false,
     "noEngineReferences": true

@@ -1,6 +1,6 @@
 using System;
 
-namespace Farsh
+namespace OdaWSala
 {
     // Field names are the JSON protocol shared with app/lib/src/unity/unity_link.dart.
     // Lengths are centimetres in plan axes: x right, y up the page, z height.
@@ -25,7 +25,7 @@ namespace Farsh
     {
         public float ceiling;
         public Spawn spawn;
-        public BoxData[] solids, paints, floors, openings;
+        public BoxData[] solids, paints, floors, openings, doorZones;
     }
 
     [Serializable]
@@ -38,7 +38,7 @@ namespace Farsh
     public class BoxData
     {
         public string room, kind;
-        public bool alongY;
+        public bool alongY, sliding;
         public float x, y, z, w, d, h;
     }
 

@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 
-namespace Farsh
+namespace OdaWSala
 {
     /// <summary>
-    /// Vertex data for the three furniture primitives, centred on the origin.
+    /// Vertex data for the furniture primitives, centred on the origin. Texture
+    /// coordinates are in the same unit as the size, with u along the longer side.
     /// Free of UnityEngine so it can be tested without an editor licence.
     /// Triangles wind clockwise seen from outside, as Unity expects.
     /// </summary>
@@ -12,6 +13,7 @@ namespace Farsh
     {
         public readonly List<float> Vertices = new List<float>();
         public readonly List<float> Normals = new List<float>();
+        public readonly List<float> Uvs = new List<float>();
         public readonly List<int> Triangles = new List<int>();
 
         public int VertexCount => Vertices.Count / 3;
@@ -19,8 +21,10 @@ namespace Farsh
         const int BevelSteps = 3;
         const int Sides = 24;
 
-        int Add(double x, double y, double z, double nx, double ny, double nz)
+        int Add(double x, double y, double z, double nx, double ny, double nz, double u, double v)
         {
+            Uvs.Add((float)u);
+            Uvs.Add((float)v);
             double length = Math.Sqrt(nx * nx + ny * ny + nz * nz);
             Vertices.Add((float)x);
             Vertices.Add((float)y);
@@ -97,7 +101,9 @@ namespace Farsh
                         length = Math.Sqrt(length);
                         for (int k = 0; k < 3; k++) p[k] = core[k] + n[k] / length * r;
                     }
-                    index[i, j] = mesh.Add(p[0], p[1], p[2], n[0], n[1], n[2]);
+                    index[i, j] = half[u] >= half[v]
+                        ? mesh.Add(p[0], p[1], p[2], n[0], n[1], n[2], p[u], p[v])
+                        : mesh.Add(p[0], p[1], p[2], n[0], n[1], n[2], p[v], p[u]);
                 }
                 mesh.Grid(index);
             }
@@ -118,24 +124,29 @@ namespace Farsh
             return stops;
         }
 
-        /// <summary>An upright, possibly oval, cylinder.</summary>
-        public static PrimitiveMesh Cylinder(double width, double height, double depth)
+        /// <summary>
+        /// An upright, possibly oval, cylinder. <paramref name="bottom"/> and
+        /// <paramref name="top"/> scale its ends, for lampshades and turned legs.
+        /// </summary>
+        public static PrimitiveMesh Cylinder(double width, double height, double depth, double bottom = 1, double top = 1)
         {
+            double lean = (bottom - top) * width * depth / 2 / height;
             var mesh = new PrimitiveMesh();
             var side = new int[Sides + 1, 2];
-            int top = mesh.Add(0, height / 2, 0, 0, 1, 0), bottom = mesh.Add(0, -height / 2, 0, 0, -1, 0);
+            int lid = mesh.Add(0, height / 2, 0, 0, 1, 0, 0, 0), centre = mesh.Add(0, -height / 2, 0, 0, -1, 0, 0, 0);
             int lastTop = -1, lastBottom = -1;
             for (int i = 0; i <= Sides; i++)
             {
                 double a = 2 * Math.PI * i / Sides, x = Math.Cos(a) * width / 2, z = Math.Sin(a) * depth / 2;
                 double nx = Math.Cos(a) * depth, nz = Math.Sin(a) * width;
-                side[i, 0] = mesh.Add(x, -height / 2, z, nx, 0, nz);
-                side[i, 1] = mesh.Add(x, height / 2, z, nx, 0, nz);
-                int t = mesh.Add(x, height / 2, z, 0, 1, 0), b = mesh.Add(x, -height / 2, z, 0, -1, 0);
+                side[i, 0] = mesh.Add(x * bottom, -height / 2, z * bottom, nx, lean, nz, -height / 2, a * width / 2);
+                side[i, 1] = mesh.Add(x * top, height / 2, z * top, nx, lean, nz, height / 2, a * width / 2);
+                int t = mesh.Add(x * top, height / 2, z * top, 0, 1, 0, x * top, z * top);
+                int b = mesh.Add(x * bottom, -height / 2, z * bottom, 0, -1, 0, x * bottom, z * bottom);
                 if (i > 0)
                 {
-                    mesh.Face(top, lastTop, t);
-                    mesh.Face(bottom, lastBottom, b);
+                    mesh.Face(lid, lastTop, t);
+                    mesh.Face(centre, lastBottom, b);
                 }
                 lastTop = t;
                 lastBottom = b;
@@ -144,22 +155,57 @@ namespace Farsh
             return mesh;
         }
 
-        public static PrimitiveMesh Ellipsoid(double width, double height, double depth)
+        public static PrimitiveMesh Ellipsoid(double width, double height, double depth) =>
+            Rounded(width, height, depth, 1, 1, 14, Sides);
+
+        /// <summary>A stuffed cushion: full in the middle, thin at the seam.</summary>
+        public static PrimitiveMesh Cushion(double width, double height, double depth)
         {
-            const int rings = 14;
+            // The seam runs round the two longer sides.
+            double thin = Math.Min(width, Math.Min(height, depth));
+            if (thin == height) return Rounded(width, height, depth, 0.62, 0.3, 14, 40);
+            return thin == depth
+                ? Rounded(width, depth, height, 0.62, 0.3, 14, 40).Tipped(1, 2)
+                : Rounded(height, width, depth, 0.62, 0.3, 14, 40).Tipped(0, 1);
+        }
+
+        /// <summary>Swaps two axes and turns the triangles back to face out.</summary>
+        PrimitiveMesh Tipped(int a, int b)
+        {
+            foreach (var list in new[] { Vertices, Normals })
+                for (int i = 0; i < list.Count; i += 3)
+                    (list[i + a], list[i + b]) = (list[i + b], list[i + a]);
+            for (int i = 0; i < Triangles.Count; i += 3)
+                (Triangles[i + 1], Triangles[i + 2]) = (Triangles[i + 2], Triangles[i + 1]);
+            return this;
+        }
+
+        /// <summary>
+        /// A superellipsoid. Exponents of 1 give an ellipsoid; smaller ones square
+        /// off the profile (<paramref name="side"/>) or the outline (<paramref name="plan"/>).
+        /// </summary>
+        static PrimitiveMesh Rounded(double width, double height, double depth, double side, double plan, int rings, int sides)
+        {
             var mesh = new PrimitiveMesh();
-            var index = new int[rings + 1, Sides + 1];
+            var index = new int[rings + 1, sides + 1];
             for (int i = 0; i <= rings; i++)
-            for (int j = 0; j <= Sides; j++)
+            for (int j = 0; j <= sides; j++)
             {
-                double t = Math.PI * i / rings, a = 2 * Math.PI * j / Sides;
-                double x = Math.Sin(t) * Math.Cos(a), y = Math.Cos(t), z = Math.Sin(t) * Math.Sin(a);
+                double t = Math.PI * i / rings, a = 2 * Math.PI * j / sides;
+                double st = Math.Sin(t), ct = Math.Cos(t), sa = Math.Sin(a), ca = Math.Cos(a);
+                double x = Pow(st, side) * Pow(ca, plan), y = Pow(ct, side), z = Pow(st, side) * Pow(sa, plan);
                 index[i, j] = mesh.Add(
                     x * width / 2, y * height / 2, z * depth / 2,
-                    x / width, y / height, z / depth);
+                    Pow(st, 2 - side) * Pow(ca, 2 - plan) / width,
+                    Pow(ct, 2 - side) / height,
+                    Pow(st, 2 - side) * Pow(sa, 2 - plan) / depth,
+                    x * width / 2, z * depth / 2);
             }
             mesh.Grid(index);
             return mesh;
         }
+
+        static double Pow(double v, double exponent) =>
+            Math.Abs(v) < 1e-9 ? 0 : Math.Sign(v) * Math.Pow(Math.Abs(v), exponent);
     }
 }

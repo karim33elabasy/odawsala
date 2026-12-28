@@ -1,0 +1,6 @@
+{
+    "name": "OdaWSala.Runtime",
+    "rootNamespace": "OdaWSala",
+    "references": ["OdaWSala.Core", "FlutterEmbed.Runtime"],
+    "autoReferenced": true
+}

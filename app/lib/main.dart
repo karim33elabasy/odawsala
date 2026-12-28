@@ -3,16 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'src/home/home_screen.dart';
 import 'src/theme.dart';
 
-void main() => runApp(const FarshApp());
+void main() => runApp(const OdaWSalaApp());
 
-class FarshApp extends StatelessWidget {
-  const FarshApp({super.key});
+class OdaWSalaApp extends StatelessWidget {
+  const OdaWSalaApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'فرش',
+    title: 'أوضة وصالة',
     debugShowCheckedModeBanner: false,
-    theme: farshTheme(),
+    theme: appTheme(),
     locale: const Locale('ar', 'EG'),
     supportedLocales: const [Locale('ar', 'EG')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

@@ -40,6 +40,9 @@ class EditorController extends ChangeNotifier {
   /// Why the piece being dragged cannot stay where it is, if it cannot.
   PlacementIssue? get dragIssue => _dragged == null ? null : rules.check(_dragged!, _design.items);
 
+  /// Doors the piece being dragged would be in the way of.
+  List<DoorClearance> get doorsInTheWay => _dragged == null ? const [] : rules.doorsInTheWay(_dragged!);
+
   /// Returns the pending message for the user once, then clears it.
   String? takeNotice() {
     final n = _notice;

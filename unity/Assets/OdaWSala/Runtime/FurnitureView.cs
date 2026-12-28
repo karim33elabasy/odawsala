@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Farsh
+namespace OdaWSala
 {
     /// <summary>One piece of furniture, assembled from the parts Flutter sends.</summary>
     public class FurnitureView : MonoBehaviour

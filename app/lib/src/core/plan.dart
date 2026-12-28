@@ -73,6 +73,7 @@ class Opening {
       rect = _rect(j),
       sill = _num(j['sill']),
       height = _num(j['height']),
+      sliding = j['swing'] == 'sliding',
       confidence = j['confidence'] as String? ?? 'assumed';
 
   final String id;
@@ -80,6 +81,9 @@ class Opening {
   final String wallId;
   final RectCm rect;
   final double sill, height;
+
+  /// A sliding door needs no floor area to open.
+  final bool sliding;
   final String confidence;
 
   double get head => sill + height;
@@ -151,13 +155,21 @@ class ApartmentPlan {
     return null;
   }
 
-  /// Floor areas that must stay free so every door can be used.
+  /// Floor areas a door needs to open. Furniture may stand there, but the
+  /// editor warns about it.
   ///
-  /// The source data has no swing directions, so a door reserves its full width
-  /// on both sides. Passages and sliding balcony doors reserve a walkway.
+  /// The source data has no swing directions, so a door takes its full width on
+  /// both sides. Passages take a walkway and sliding doors take nothing.
   late final List<DoorClearance> doorClearances = [
     for (final o in openings)
-      if (o.walkThrough) ..._clearances(o),
+      if (o.walkThrough && !o.sliding) ..._clearances(o),
+  ];
+
+  /// The way through sliding doors. Never shown as a warning; new pieces just
+  /// avoid it when they are first put down.
+  late final List<DoorClearance> slidingWalkways = [
+    for (final o in openings)
+      if (o.walkThrough && o.sliding) ..._clearances(o),
   ];
 
   static const double walkwayCm = 60;

@@ -61,7 +61,7 @@ class Design {
       Design(planId: planId, items: items ?? this.items, wallColors: wallColors ?? this.wallColors);
 
   Map<String, dynamic> toJson() => {
-    'schema': 'farsh-design/1',
+    'schema': 'oda-w-sala-design/1',
     'plan': planId,
     'walls': {for (final e in wallColors.entries) e.key: toHex(e.value)},
     'items': [for (final i in items) i.toJson()],
@@ -69,7 +69,7 @@ class Design {
 
   /// Pieces that are no longer in the catalogue are dropped.
   factory Design.fromJson(Map<String, dynamic> j, Catalog catalog) {
-    if (j['schema'] != 'farsh-design/1') throw FormatException('Unknown design: ${j['schema']}');
+    if (j['schema'] != 'oda-w-sala-design/1') throw FormatException('Unknown design: ${j['schema']}');
     return Design(
       planId: j['plan'] as String,
       wallColors: {

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Farsh
+namespace OdaWSala
 {
     /// <summary>
     /// Touch input and camera. Looking in from above: one finger orbits or moves
@@ -16,6 +16,7 @@ namespace Farsh
 
         public Action<string> Tapped;
         public Action<string, Vector3> ItemDragged;
+        public Action ItemPicked;
         public Action ItemDropped;
         public Func<string> SelectedId;
 
@@ -192,6 +193,7 @@ namespace Farsh
                 bool moves = !_walking && _pressed != null && _pressed.Id == SelectedId();
                 _gesture = moves ? Gesture.MoveItem : Gesture.Look;
                 _last = at;
+                if (moves) ItemPicked();
             }
             var delta = (at - _last) / Mathf.Max(Screen.height, 1);
             if (_gesture == Gesture.MoveItem)

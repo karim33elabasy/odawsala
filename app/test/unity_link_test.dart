@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:farsh/src/core/design.dart';
-import 'package:farsh/src/editor/editor_controller.dart';
-import 'package:farsh/src/unity/unity_link.dart';
+import 'package:oda_w_sala/src/core/design.dart';
+import 'package:oda_w_sala/src/editor/editor_controller.dart';
+import 'package:oda_w_sala/src/unity/unity_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';

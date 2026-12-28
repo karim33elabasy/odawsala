@@ -2,13 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Farsh
+namespace OdaWSala
 {
     /// <summary>
-    /// The only object Flutter talks to: sendToUnity("FarshBridge", "Receive", json).
+    /// The only object Flutter talks to: sendToUnity("FlatBridge", "Receive", json).
     /// Unity keeps no design state of its own; Flutter's answer is always final.
     /// </summary>
-    public class FarshBridge : MonoBehaviour
+    public class FlatBridge : MonoBehaviour
     {
         readonly Dictionary<string, FurnitureView> _items = new Dictionary<string, FurnitureView>();
         ApartmentView _flat;
@@ -16,7 +16,7 @@ namespace Farsh
         string _selected = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Boot() => new GameObject("FarshBridge").AddComponent<FarshBridge>();
+        static void Boot() => new GameObject("FlatBridge").AddComponent<FlatBridge>();
 
         void Awake()
         {
@@ -36,6 +36,10 @@ namespace Farsh
             RenderSettings.ambientEquatorColor = new Color(0.52f, 0.51f, 0.5f);
             RenderSettings.ambientGroundColor = new Color(0.4f, 0.38f, 0.36f);
 
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = Materials.Surroundings();
+            RenderSettings.reflectionIntensity = 0.8f;
+
             _flat = new GameObject("Flat").AddComponent<ApartmentView>();
             _flat.transform.SetParent(transform, false);
             _camera = new GameObject("CameraRig").AddComponent<CameraRig>();
@@ -43,7 +47,12 @@ namespace Farsh
             _camera.SelectedId = () => _selected;
             _camera.Tapped = id => Send(new Reply { type = "tap", id = id });
             _camera.ItemDragged = (id, p) => Send(new Reply { type = "drag", id = id, x = p.x * 100, y = p.z * 100 });
-            _camera.ItemDropped = () => Send(new Reply { type = "drop" });
+            _camera.ItemPicked = () => _flat.ShowDoorZones(true);
+            _camera.ItemDropped = () =>
+            {
+                _flat.ShowDoorZones(false);
+                Send(new Reply { type = "drop" });
+            };
         }
 
         void Start() => Send(new Reply { type = "ready" });

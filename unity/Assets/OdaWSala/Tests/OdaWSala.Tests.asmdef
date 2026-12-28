@@ -1,7 +1,7 @@
 {
-    "name": "Farsh.Tests",
-    "rootNamespace": "Farsh.Tests",
-    "references": ["Farsh.Core"],
+    "name": "OdaWSala.Tests",
+    "rootNamespace": "OdaWSala.Tests",
+    "references": ["OdaWSala.Core"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],

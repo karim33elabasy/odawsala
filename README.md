@@ -1,4 +1,4 @@
-# فرش
+# أوضة وصالة
 
 تطبيق لفرش شقق الإسكان الاجتماعي على أندرويد وiOS، موبايل وتابلت. Flutter للواجهة، وUnity للعرض ثلاثي الأبعاد.
 
@@ -13,6 +13,20 @@
 | أقل نظام | Android 7.1 (API 25)، iOS 15 | متطلبات Unity 6.3 وFlutter |
 
 **ماترقّيش لـ Unity 6.7 LTS** قبل ما `flutter_embed_unity` تعلن دعمها. الإضافة بتنادي دوال داخلية في Unity، فالإصدار الغلط ممكن يقفل التطبيق وهو شغال.
+
+## نسخة جاهزة من GitHub
+
+كل push على `main` بيشغّل الاختبارات ويبني APK، وبيحطه في صفحة Releases باسم `latest`.
+
+الـ APK بيبقى فيه الـ 3D لما تضيف رخصة Unity المجانية مرة واحدة:
+
+1. نزّل Unity Hub على جهازك وسجّل دخول. مش محتاج تنزّل المحرر نفسه.
+2. من Preferences > Licenses > Add اختار الرخصة المجانية (Personal).
+3. في GitHub: Settings > Secrets and variables > Actions، ضيف:
+   - `UNITY_LICENSE`: محتوى ملف `/Library/Application Support/Unity/Unity_lic.ulf` كله (على ويندوز `C:\ProgramData\Unity\Unity_lic.ulf`)
+   - `UNITY_EMAIL`: إيميل حساب Unity
+   - `UNITY_PASSWORD`: باسورد حساب Unity (حروف وأرقام بس، الرموز ساعات بتعمل مشاكل)
+4. من تبويب Actions شغّل `Android` بزر Run workflow.
 
 ## التشغيل
 
@@ -32,7 +46,7 @@ UNITY=/path/to/Unity tools/export_unity.sh android
 cd app && flutter run --dart-define=UNITY=true
 ```
 
-على ويندوز من غير bash: افتح `unity/` في Unity، غيّر المنصة لأندرويد، شغّل `Farsh > Prepare project`، وبعدها `Flutter Embed > Export project to Flutter app` واختار `app/android/unityLibrary`.
+على ويندوز من غير bash: افتح `unity/` في Unity، غيّر المنصة لأندرويد، شغّل `OdaWSala > Prepare project`، وبعدها `Flutter Embed > Export project to Flutter app` واختار `app/android/unityLibrary`.
 
 ### iOS
 

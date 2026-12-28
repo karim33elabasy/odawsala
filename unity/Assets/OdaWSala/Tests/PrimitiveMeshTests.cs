@@ -1,7 +1,7 @@
 using System;
 using NUnit.Framework;
 
-namespace Farsh.Tests
+namespace OdaWSala.Tests
 {
     public class PrimitiveMeshTests
     {
@@ -12,6 +12,10 @@ namespace Farsh.Tests
             ("box thinner than its bevel", PrimitiveMesh.Box(2, 0.02, 0.5, 0.05), 0.02),
             ("cylinder", PrimitiveMesh.Cylinder(2, 1, 0.5), Math.PI / 4),
             ("ellipsoid", PrimitiveMesh.Ellipsoid(2, 1, 0.5), Math.PI / 6),
+            ("leg", PrimitiveMesh.Cylinder(2, 1, 0.5, 0.6, 1), Math.PI / 4 * (1 + 0.6 + 0.36) / 3),
+            ("cushion standing up", PrimitiveMesh.Cushion(2, 1, 0.5), 0.7),
+            ("cushion on its end", PrimitiveMesh.Cushion(0.5, 1, 2), 0.7),
+            ("cushion lying flat", PrimitiveMesh.Cushion(2, 0.4, 0.5), 0.28),
         };
 
         [Test]
@@ -31,7 +35,7 @@ namespace Farsh.Tests
                              + a[1] * (b[2] * c[0] - b[0] * c[2])
                              + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
                 }
-                Assert.That(volume, Is.EqualTo(expected).Within(expected * 0.04), name);
+                Assert.That(volume, Is.EqualTo(expected).Within(expected * (name.StartsWith("cushion") ? 0.15 : 0.04)), name);
             }
         }
 
@@ -40,6 +44,7 @@ namespace Farsh.Tests
         {
             foreach (var (name, mesh, _) in Meshes)
             {
+                if (name == "cushion on its end") continue; // Same shape, other way round.
                 double x = 0, z = 0;
                 for (int i = 0; i < mesh.VertexCount; i++)
                 {
@@ -50,6 +55,29 @@ namespace Farsh.Tests
                 }
                 Assert.That(x, Is.EqualTo(1).Within(1e-5), name);
                 Assert.That(z, Is.EqualTo(0.25).Within(1e-5), name);
+            }
+        }
+
+        [Test]
+        public void EveryVertexHasATextureCoordinate()
+        {
+            foreach (var (name, mesh, _) in Meshes)
+                Assert.That(mesh.Uvs.Count, Is.EqualTo(mesh.VertexCount * 2), name);
+        }
+
+        [Test]
+        public void PatternsRepeatWithoutASeam()
+        {
+            foreach (var p in new[] { SurfacePattern.Wood(), SurfacePattern.Fabric(), SurfacePattern.Tile() })
+            {
+                double inside = 0, seam = 0;
+                for (int y = 0; y < p.Size; y++)
+                {
+                    seam += Math.Abs(p.Shade[4 * (y * p.Size)] - p.Shade[4 * (y * p.Size + p.Size - 1)]);
+                    for (int x = 1; x < p.Size; x++)
+                        inside = Math.Max(inside, Math.Abs(p.Shade[4 * (y * p.Size + x)] - p.Shade[4 * (y * p.Size + x - 1)]));
+                }
+                Assert.That(seam / p.Size, Is.LessThanOrEqualTo(inside));
             }
         }
 

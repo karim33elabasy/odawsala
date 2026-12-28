@@ -15,7 +15,7 @@ class EditorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: FarshColors.card,
+    color: AppColors.card,
     child: DefaultTabController(
       length: 2,
       child: Column(
@@ -120,7 +120,7 @@ class _FurnitureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: FarshColors.background,
+    color: AppColors.background,
     borderRadius: BorderRadius.circular(12),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -141,7 +141,7 @@ class _FurnitureCard extends StatelessWidget {
             Text(
               // Isolated left-to-right, or Arabic layout would swap the two numbers.
               '\u2066${type.w.round()}×${type.d.round()}\u2069 سم',
-              style: const TextStyle(fontSize: 11.5, height: 1.3, color: FarshColors.muted),
+              style: const TextStyle(fontSize: 11.5, height: 1.3, color: AppColors.muted),
             ),
           ],
         ),
@@ -234,7 +234,7 @@ class SwatchGrid extends StatelessWidget {
                       color: Color(argb),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: argb == selected ? FarshColors.accent : FarshColors.line,
+                        color: argb == selected ? AppColors.accent : AppColors.line,
                         width: argb == selected ? 3 : 1,
                       ),
                     ),
@@ -260,7 +260,7 @@ class SelectionBar extends StatelessWidget {
     final item = controller.selected;
     if (item == null || controller.dragging) return const SizedBox.shrink();
     return Material(
-      color: FarshColors.primary,
+      color: AppColors.primary,
       borderRadius: BorderRadius.circular(14),
       elevation: 3,
       child: Padding(

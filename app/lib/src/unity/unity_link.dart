@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import '../core/design.dart';
 import '../core/scene_builder.dart';
-import '../core/shapes.dart';
 import '../core/catalog.dart';
 import '../editor/editor_controller.dart';
 
@@ -126,7 +125,7 @@ class UnityLink {
           'h': p.h,
           'bevel': p.bevel,
           'finish': p.finish.name,
-          'color': toHex(p.finish == Finish.main ? i.effectiveColor : p.finish.argb),
+          'color': toHex(p.argb(i.effectiveColor)),
         },
     ],
   };

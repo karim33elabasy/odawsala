@@ -1,6 +1,6 @@
 {
-    "name": "Farsh.Editor",
-    "rootNamespace": "Farsh.EditorTools",
+    "name": "OdaWSala.Editor",
+    "rootNamespace": "OdaWSala.EditorTools",
     "references": ["FlutterEmbed.Editor"],
     "includePlatforms": ["Editor"],
     "autoReferenced": false

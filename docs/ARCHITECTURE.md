@@ -5,7 +5,7 @@ Flutter owns all data and rules. Unity only draws, and reports touches.
 ```
 plan JSON ─► ApartmentPlan ─► ApartmentScene (boxes) ─┐
 catalog JSON ─► FurnitureType ─► ShapePart list ──────┼─► 2D canvas (Flutter)
-Design (items, wall colours) ◄─ EditorController ─────┴─► UnityLink ─► FarshBridge (Unity)
+Design (items, wall colours) ◄─ EditorController ─────┴─► UnityLink ─► FlatBridge (Unity)
                                       ▲                                    │
                                       └──────── tap / drag / drop ─────────┘
 ```
@@ -18,6 +18,13 @@ Design (items, wall colours) ◄─ EditorController ─────┴─► Un
   model come from the same parts and cannot disagree. Real 3D models can replace them
   later per piece; size, footprint and rules stay in the catalogue.
 
+## Look of the 3D
+
+`PrimitiveMesh` makes the shapes (rounded boxes, cushions, turned legs, lampshades) and
+`SurfacePattern` computes seamless wood, fabric and tile textures at start-up. A part's
+`Finish` picks the texture and gloss in `Materials.cs`; `main`, `fabric` and `grain` take
+the colour the user chose. No model or image files are shipped.
+
 ## Coordinates
 
 Plan: cm, x right, y up the page, z height. Unity: `(x/100, z/100, y/100)`.
@@ -26,7 +33,7 @@ At rest a piece's back faces +y.
 
 ## Messages
 
-JSON strings to `FarshBridge.Receive`:
+JSON strings to `FlatBridge.Receive`:
 
 | type | fields | meaning |
 |---|---|---|
@@ -40,7 +47,7 @@ JSON strings to `FarshBridge.Receive`:
 | `walk` | `x y` | joystick, -1..1 |
 
 From Unity: `ready`, `tap {id}`, `drag {id, x, y}`, `drop`. During a drag Unity never
-moves the piece itself: it shows the snapped position Flutter sends back.
+moves the piece itself (it only shows the door areas): it shows the snapped position Flutter sends back.
 
 ## Builds without Unity
 
@@ -51,7 +58,9 @@ moves the piece itself: it shows the snapped position Flutter sends back.
 ## Assumptions made where the plan has no data
 
 - **Door swing:** unknown. Doors are drawn without a leaf, and a square of the door's
-  width is kept free on both sides. Passages and the balcony door keep 60 cm.
+  width counts as its area on both sides; passages count 60 cm. Furniture may stand there:
+  the area only turns red while a piece is dragged. New pieces are put elsewhere if possible.
+- **Balcony door:** sliding, as confirmed by the project owner, so it has no such area.
 - **Corridor:** at least 60 cm must stay free beside anything placed in it.
 - **Furniture sizes:** typical market sizes, not specific products.
 - **Not shown:** bathroom window, plumbing and electrical points, beam drops.

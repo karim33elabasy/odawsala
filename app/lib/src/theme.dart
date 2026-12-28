@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-abstract final class FarshColors {
+abstract final class AppColors {
   static const primary = Color(0xFF14524F);
   static const accent = Color(0xFFC2603A);
   static const background = Color(0xFFEDEFEA);
@@ -13,27 +13,27 @@ abstract final class FarshColors {
   static const error = Color(0xFFC0342B);
 }
 
-ThemeData farshTheme() {
+ThemeData appTheme() {
   final scheme = ColorScheme.fromSeed(
-    seedColor: FarshColors.primary,
-    primary: FarshColors.primary,
-    secondary: FarshColors.accent,
-    surface: FarshColors.card,
-    error: FarshColors.error,
+    seedColor: AppColors.primary,
+    primary: AppColors.primary,
+    secondary: AppColors.accent,
+    surface: AppColors.card,
+    error: AppColors.error,
   );
   return ThemeData(
     colorScheme: scheme,
     fontFamily: 'Cairo',
-    scaffoldBackgroundColor: FarshColors.background,
+    scaffoldBackgroundColor: AppColors.background,
     appBarTheme: const AppBarTheme(
-      backgroundColor: FarshColors.background,
-      foregroundColor: FarshColors.ink,
+      backgroundColor: AppColors.background,
+      foregroundColor: AppColors.ink,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
         fontFamily: 'Cairo',
         fontSize: 18,
         fontWeight: FontWeight.w700,
-        color: FarshColors.ink,
+        color: AppColors.ink,
       ),
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.farsh.app"
+    namespace = "com.odawsala.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.farsh.app"
+        applicationId = "com.odawsala.app"
         minSdk = 25 // Required by Unity 6000.3
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

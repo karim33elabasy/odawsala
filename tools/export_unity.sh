@@ -13,5 +13,5 @@ case "${1:-}" in
 esac
 root="$(cd "$(dirname "$0")/.." && pwd)"
 "$UNITY" -batchmode -nographics -quit -projectPath "$root/unity" -buildTarget "$target" \
-  -executeMethod Farsh.EditorTools.FarshBuild.Export -exportPath "$root/app/$1/unityLibrary" -logFile -
+  -executeMethod OdaWSala.EditorTools.FlatBuild.Export -exportPath "$root/app/$1/unityLibrary" -logFile -
 echo "Exported. Now: cd app && flutter run --dart-define=UNITY=true"

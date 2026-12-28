@@ -108,9 +108,9 @@ class _EditorScreenState extends State<EditorScreen> {
             children: [
               Expanded(child: stage),
               if (wide)
-                const VerticalDivider(width: 1, color: FarshColors.line)
+                const VerticalDivider(width: 1, color: AppColors.line)
               else
-                const Divider(height: 1, color: FarshColors.line),
+                const Divider(height: 1, color: AppColors.line),
               SizedBox(
                 width: wide ? 360 : null,
                 height: wide ? null : (box.maxHeight * 0.34).clamp(200.0, 300.0),

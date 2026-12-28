@@ -1,6 +1,6 @@
-import 'package:farsh/src/core/design.dart';
-import 'package:farsh/src/core/placement.dart';
-import 'package:farsh/src/editor/editor_controller.dart';
+import 'package:oda_w_sala/src/core/design.dart';
+import 'package:oda_w_sala/src/core/placement.dart';
+import 'package:oda_w_sala/src/editor/editor_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
@@ -41,11 +41,29 @@ void main() {
     expect(rules.check(put('nightstand', 224, 730), const []), PlacementIssue.outsideRoom);
     expect(rules.check(put('nightstand', 675, 1100), const []), PlacementIssue.outsideRoom);
     expect(rules.check(put('nightstand', 337, 955), const []), PlacementIssue.hitsColumn);
-    expect(rules.check(put('nightstand', 370, 940), const []), PlacementIssue.blocksDoor);
     expect(
       rules.check(put('nightstand', 500, 1100), [put('nightstand', 520, 1100, 0, 'b')]),
       PlacementIssue.overlapsItem,
     );
+  });
+
+  test('a piece may stand in the way of a door, and the door is reported', () {
+    final item = put('nightstand', 370, 940);
+    expect(rules.check(item, const []), isNull);
+    expect(rules.doorsInTheWay(item).single.door.id, 'D05');
+    expect(rules.doorsInTheWay(put('nightstand', 500, 1100)), isEmpty);
+  });
+
+  test('the sliding balcony door keeps no floor area', () {
+    expect(plan.openings.singleWhere((o) => o.id == 'D08').sliding, isTrue);
+    expect(plan.doorClearances.where((c) => c.door.id == 'D08'), isEmpty);
+    expect(rules.doorsInTheWay(put('coffee_table', 545, 145)), isEmpty);
+  });
+
+  test('new pieces are put clear of doors while there is room', () {
+    for (final t in catalog.all) {
+      expect(rules.doorsInTheWay(rules.findSpot('a', t, const [])!), isEmpty, reason: t.id);
+    }
   });
 
   test('the corridor keeps a 60 cm walkway', () {

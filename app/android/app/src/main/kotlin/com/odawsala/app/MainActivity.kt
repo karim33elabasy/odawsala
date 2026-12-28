@@ -1,4 +1,4 @@
-package com.farsh.app
+package com.odawsala.app
 
 import io.flutter.embedding.android.FlutterActivity
 

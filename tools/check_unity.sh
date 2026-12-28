@@ -6,7 +6,7 @@
 # Usage: UNITY_DATA=/path/to/Editor/Data EMBED=/path/to/Assets/FlutterEmbed tools/check_unity.sh
 set -euo pipefail
 : "${UNITY_DATA:?set to the Data folder of Unity 6000.3}" "${EMBED:?set to the FlutterEmbed scripts folder}"
-src="$(cd "$(dirname "$0")/../unity/Assets/Farsh" && pwd)"
+src="$(cd "$(dirname "$0")/../unity/Assets/OdaWSala" && pwd)"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
@@ -25,9 +25,9 @@ engine_refs="$(printf -- '-r:%s ' "${engine[@]}")"
 
 for defines in "UNITY_6000_0_OR_NEWER;UNITY_6000;UNITY_ANDROID" "UNITY_6000_0_OR_NEWER;UNITY_6000;UNITY_IOS"; do
   echo "== ${defines##*;}"
-  compile Farsh.Core "" "$src"/Core/*.cs
+  compile OdaWSala.Core "" "$src"/Core/*.cs
   compile FlutterEmbed.Runtime "$engine_refs" "$EMBED"/SendToFlutter/*.cs
-  compile Farsh.Runtime "$engine_refs -r:$out/Farsh.Core.dll -r:$out/FlutterEmbed.Runtime.dll" "$src"/Runtime/*.cs
+  compile OdaWSala.Runtime "$engine_refs -r:$out/OdaWSala.Core.dll -r:$out/FlutterEmbed.Runtime.dll" "$src"/Runtime/*.cs
 done
 
 echo "== editor"
@@ -35,7 +35,7 @@ defines="UNITY_EDITOR;UNITY_6000_0_OR_NEWER;UNITY_6000;UNITY_ANDROID"
 # The exporter's iOS half needs Xcode modules; a stub keeps this check portable.
 echo 'public class ProjectExporterBatchmode { public static void ExportProject() {} }' > "$out/stub.cs"
 compile FlutterEmbed.Editor "" "$out/stub.cs"
-compile Farsh.Editor "$engine_refs -r:$out/FlutterEmbed.Editor.dll" "$src"/Editor/*.cs
+compile OdaWSala.Editor "$engine_refs -r:$out/FlutterEmbed.Editor.dll" "$src"/Editor/*.cs
 
 echo "== tests"
 cat > "$out/run.cs" <<'CS'

@@ -1,5 +1,5 @@
-import 'package:farsh/main.dart';
-import 'package:farsh/src/editor/plan_canvas.dart';
+import 'package:oda_w_sala/main.dart';
+import 'package:oda_w_sala/src/editor/plan_canvas.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -20,7 +20,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
-        await tester.pumpWidget(const FarshApp());
+        await tester.pumpWidget(const OdaWSalaApp());
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await tester.pumpAndSettle();

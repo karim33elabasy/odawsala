@@ -195,11 +195,11 @@ class _PlanPainter extends CustomPainter {
     for (final w in plan.walls) {
       canvas.drawRect(
         _r(w.rect),
-        Paint()..color = w.height < plan.ceiling ? FarshColors.muted : FarshColors.wall,
+        Paint()..color = w.height < plan.ceiling ? AppColors.muted : AppColors.wall,
       );
     }
     for (final col in plan.columns) {
-      canvas.drawRect(_r(col.rect), Paint()..color = FarshColors.column);
+      canvas.drawRect(_r(col.rect), Paint()..color = AppColors.column);
     }
     for (final o in scene.openings) {
       final r = o.box.rect;
@@ -208,19 +208,32 @@ class _PlanPainter extends CustomPainter {
         Paint()..color = o.opening.walkThrough ? const Color(0xFFF7F3EA) : const Color(0xFF8EC3DA),
       );
       final line = Paint()
-        ..color = FarshColors.primary
+        ..color = AppColors.primary
         ..strokeWidth = 1.5;
-      if (o.opening.kind != OpeningKind.passage && o.opening.kind != OpeningKind.door) {
+      if (o.opening.sliding) {
+        // Two overlapping leaves on parallel tracks.
+        for (final s in const [-1, 1]) {
+          final mid = o.alongY ? r.cy : r.cx, half = (o.alongY ? r.d : r.w) / 2;
+          final a = s < 0 ? mid - half : mid - 6, b = s < 0 ? mid + 6 : mid + half;
+          o.alongY
+              ? canvas.drawLine(Offset(r.cx + s * r.w / 5, a), Offset(r.cx + s * r.w / 5, b), line)
+              : canvas.drawLine(Offset(a, r.cy + s * r.d / 5), Offset(b, r.cy + s * r.d / 5), line);
+        }
+      } else if (o.opening.kind != OpeningKind.passage && o.opening.kind != OpeningKind.door) {
         o.alongY
             ? canvas.drawLine(Offset(r.cx, r.y0), Offset(r.cx, r.y1), line)
             : canvas.drawLine(Offset(r.x0, r.cy), Offset(r.x1, r.cy), line);
       }
     }
 
-    // While dragging, show what must stay clear.
+    // While dragging, show the door areas; strongly where the piece is in the way.
     if (c.dragging) {
+      final inTheWay = c.doorsInTheWay;
       for (final clear in plan.doorClearances) {
-        canvas.drawRect(_r(clear.rect), Paint()..color = const Color(0x1FC0342B));
+        canvas.drawRect(
+          _r(clear.rect),
+          Paint()..color = Color(inTheWay.contains(clear) ? 0x80C0342B : 0x1FC0342B),
+        );
       }
     }
 
@@ -239,7 +252,7 @@ class _PlanPainter extends CustomPainter {
       if (hung) canvas.restore();
       canvas.restore();
       if (i.id == c.selectedId) {
-        final color = issue == null ? FarshColors.accent : FarshColors.error;
+        final color = issue == null ? AppColors.accent : AppColors.error;
         for (final r in i.footprint) {
           if (issue != null) canvas.drawRect(_r(r), Paint()..color = const Color(0x55C0342B));
         }
@@ -274,7 +287,7 @@ class _PlanPainter extends CustomPainter {
           fontSize: math.min(13, 15 * view.scale + 3),
           height: 1.25,
           fontWeight: FontWeight.w600,
-          color: FarshColors.ink,
+          color: AppColors.ink,
         ),
       ),
       textAlign: TextAlign.center,
@@ -310,7 +323,7 @@ class _PlanPainter extends CustomPainter {
         a,
         z,
         Paint()
-          ..color = FarshColors.accent
+          ..color = AppColors.accent
           ..strokeWidth = 1.5,
       );
       final t = TextPainter(
@@ -321,7 +334,7 @@ class _PlanPainter extends CustomPainter {
             fontSize: 12,
             height: 1.2,
             fontWeight: FontWeight.w700,
-            color: FarshColors.accent,
+            color: AppColors.accent,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -329,7 +342,7 @@ class _PlanPainter extends CustomPainter {
       final box = Rect.fromCenter(center: (a + z) / 2, width: t.width + 8, height: t.height + 2);
       canvas.drawRRect(
         RRect.fromRectAndRadius(box, const Radius.circular(4)),
-        Paint()..color = FarshColors.card,
+        Paint()..color = AppColors.card,
       );
       t.paint(canvas, box.topLeft + const Offset(4, 1));
     }
@@ -371,7 +384,7 @@ class _PlanThumbPainter extends CustomPainter {
     }
     for (final s in scene.solids) {
       if (s.z == 0 && s.h > 150) {
-        canvas.drawRect(_PlanPainter._r(s.rect), Paint()..color = FarshColors.wall);
+        canvas.drawRect(_PlanPainter._r(s.rect), Paint()..color = AppColors.wall);
       }
     }
   }

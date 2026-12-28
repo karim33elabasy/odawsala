@@ -1,6 +1,6 @@
-import 'package:farsh/src/core/geometry.dart';
-import 'package:farsh/src/core/plan.dart';
-import 'package:farsh/src/core/scene_builder.dart';
+import 'package:oda_w_sala/src/core/geometry.dart';
+import 'package:oda_w_sala/src/core/plan.dart';
+import 'package:oda_w_sala/src/core/scene_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';

@@ -33,7 +33,7 @@ class _Apartment3DState extends State<Apartment3D> {
   void initState() {
     super.initState();
     if (unityAvailable) {
-      _link = UnityLink(widget.controller, (json) => sendToUnity('FarshBridge', 'Receive', json));
+      _link = UnityLink(widget.controller, (json) => sendToUnity('FlatBridge', 'Receive', json));
     }
   }
 
@@ -54,7 +54,7 @@ class _Apartment3DState extends State<Apartment3D> {
           top: 12,
           start: 12,
           child: SegmentedButton<CameraMode>(
-            style: SegmentedButton.styleFrom(backgroundColor: FarshColors.card),
+            style: SegmentedButton.styleFrom(backgroundColor: AppColors.card),
             segments: const [
               ButtonSegment(value: CameraMode.orbit, label: Text('من فوق')),
               ButtonSegment(value: CameraMode.walk, label: Text('اتمشى جوه')),
@@ -83,7 +83,7 @@ class _Unity3DMissing extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.view_in_ar_outlined, size: 56, color: FarshColors.primary),
+          Icon(Icons.view_in_ar_outlined, size: 56, color: AppColors.primary),
           SizedBox(height: 16),
           Text(
             'العرض ثلاثي الأبعاد مش موجود في النسخة دي',
@@ -140,7 +140,7 @@ class _JoystickState extends State<_Joystick> {
           child: const SizedBox.square(
             dimension: _knob,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: FarshColors.primary, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
             ),
           ),
         ),

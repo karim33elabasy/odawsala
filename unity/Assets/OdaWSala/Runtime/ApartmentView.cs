@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Farsh
+namespace OdaWSala
 {
     /// <summary>Draws the empty flat from the boxes Flutter computed.</summary>
     public class ApartmentView : MonoBehaviour
@@ -17,8 +17,9 @@ namespace Farsh
 
         readonly List<Piece> _cuttable = new List<Piece>();
         readonly Dictionary<string, Material> _paint = new Dictionary<string, Material>();
+        readonly List<Mesh> _floors = new List<Mesh>();
         Material _wall;
-        GameObject _ceiling;
+        GameObject _ceiling, _doorZones;
         Mesh _cube;
 
         public Bounds Bounds { get; private set; }
@@ -31,6 +32,8 @@ namespace Farsh
             _cuttable.Clear();
             foreach (var m in _paint.Values) Destroy(m);
             _paint.Clear();
+            foreach (var m in _floors) Destroy(m);
+            _floors.Clear();
             if (_wall == null) _wall = Materials.New();
             if (_cube == null) _cube = PartMesh.Create("box", 1, 1, 1, 0);
 
@@ -52,13 +55,19 @@ namespace Farsh
                 if (!_paint.TryGetValue(b.room, out var material)) _paint[b.room] = material = Materials.New();
                 var go = Box(b, material, transform, false);
                 _cuttable.Add(new Piece { Data = b, Transform = go.transform });
+                if (b.z > 0) continue;
+                // Skirting board, standing 1 cm proud of the paint.
+                var skirting = new BoxData { x = b.x, y = b.y, w = b.w, d = b.d, h = 8 };
+                if (b.w < b.d) skirting.w += 2;
+                else skirting.d += 2;
+                Box(skirting, Materials.Get("#F1EEE7", "white"), transform, false);
             }
 
             _ceiling = new GameObject("Ceiling");
             _ceiling.transform.SetParent(transform, false);
             foreach (var b in scene.floors)
             {
-                Box(b, Materials.Get(FloorColor(b.room), "wood"), transform, true);
+                Floor(b);
                 if (b.room.StartsWith("balcony") || b.room == "threshold") continue;
                 var lid = new BoxData { x = b.x, y = b.y, w = b.w, d = b.d, z = scene.ceiling, h = 5 };
                 var go = Box(lid, Materials.Get("#FAFAF7", "main"), _ceiling.transform, false);
@@ -67,6 +76,42 @@ namespace Farsh
             }
 
             foreach (var b in scene.openings) Fill(b);
+
+            _doorZones = new GameObject("DoorZones");
+            _doorZones.transform.SetParent(transform, false);
+            foreach (var b in scene.doorZones)
+                Box(b, Materials.Get("#D8402F", "glass"), _doorZones.transform, false);
+            _doorZones.SetActive(false);
+        }
+
+        /// <summary>Marks the floor each door needs, while a piece is being moved.</summary>
+        public void ShowDoorZones(bool show)
+        {
+            if (_doorZones != null) _doorZones.SetActive(show);
+        }
+
+        void Floor(BoxData b)
+        {
+            bool small = b.room.StartsWith("bathroom") || b.room.StartsWith("kitchen") || b.room.StartsWith("utility");
+            string finish = b.room.StartsWith("bedroom") ? "wood" : b.room.StartsWith("shaft") ? "main" : small ? "smallTile" : "tile";
+            var go = Box(b, Materials.Get(FloorColor(b.room), finish), transform, true);
+
+            // One flat sheet over the slab, with the pattern running on between rectangles.
+            var size = new Vector2(b.w, b.d) / 100;
+            var corner = new Vector2(b.x, b.y) / 100 - size / 2;
+            var mesh = new Mesh();
+            mesh.SetVertices(new[]
+            {
+                new Vector3(-0.5f, 0.5f, -0.5f), new Vector3(-0.5f, 0.5f, 0.5f),
+                new Vector3(0.5f, 0.5f, 0.5f), new Vector3(0.5f, 0.5f, -0.5f),
+            });
+            mesh.SetUVs(0, new[] { corner, corner + new Vector2(0, size.y), corner + size, corner + new Vector2(size.x, 0) });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            _floors.Add(mesh);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
         static string FloorColor(string room)
@@ -97,24 +142,50 @@ namespace Farsh
             Bar(o, (length - t) / 2, t, 0, o.h, thick, color, finish);
             Bar(o, 0, length, o.h - t, t, thick, color, finish);
             if (!glazed) return;
+            if (o.sliding)
+            {
+                Slide(o, length, color, finish);
+                return;
+            }
             Bar(o, 0, length, 0, o.kind == "window" ? t : 2, thick, color, finish);
             Bar(o, 0, t, 0, o.h, 6, color, finish);
             Bar(o, 0, length - 2 * t, t, o.h - 2 * t, 1, "#CFE6EE", "glass");
         }
 
-        void Bar(BoxData o, float along, float length, float z, float h, float thick, string color, string finish)
+        /// <summary>
+        /// Two sliding leaves on parallel tracks. The far one is shown slid open
+        /// behind the other, so half the doorway can be walked through.
+        /// </summary>
+        void Slide(BoxData o, float length, string color, string finish)
+        {
+            const float t = 5;
+            Bar(o, 0, length, 0, 2, (o.alongY ? o.w : o.d) + 2, color, finish);
+            float leaf = length / 2, bottom = 2, height = o.h - t - bottom;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float along = -leaf / 2 + (side > 0 ? 8 : 2), track = side * 2.2f;
+                foreach (int end in new[] { -1, 1 })
+                    Bar(o, along + end * (leaf - t) / 2, t, bottom, height, 3.5f, color, finish, track);
+                foreach (float z in new[] { bottom, bottom + height - t })
+                    Bar(o, along, leaf, z, t, 3.5f, color, finish, track);
+                Bar(o, along, leaf - 2 * t, bottom + t, height - 2 * t, 1, "#CFE6EE", "glass", track);
+            }
+        }
+
+        void Bar(BoxData o, float along, float length, float z, float h, float thick, string color, string finish,
+            float across = 0)
         {
             var b = new BoxData
             {
-                x = o.x + (o.alongY ? 0 : along),
-                y = o.y + (o.alongY ? along : 0),
+                x = o.x + (o.alongY ? across : along),
+                y = o.y + (o.alongY ? along : across),
                 z = o.z + z,
                 w = o.alongY ? thick : length,
                 d = o.alongY ? length : thick,
                 h = h,
             };
-            // Glass blocks walking except in the balcony door.
-            bool solid = finish == "glass" && o.kind != "balconyDoor";
+            // Glass blocks walking except in a balcony door that has no open leaf.
+            bool solid = finish == "glass" && (o.kind != "balconyDoor" || o.sliding);
             var go = Box(b, Materials.Get(color, finish), transform, solid);
             _cuttable.Add(new Piece { Data = b, Transform = go.transform });
         }

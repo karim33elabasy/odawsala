@@ -6,7 +6,6 @@ import 'plan.dart';
 enum PlacementIssue {
   outsideRoom('لازم تبقى جوه أوضة واحدة'),
   hitsColumn('فيه عمود في المكان ده'),
-  blocksDoor('كده هتسد الباب'),
   blocksCorridor('كده هتسد الطرقة'),
   overlapsItem('فيه حاجة تانية في المكان ده');
 
@@ -38,11 +37,6 @@ class PlacementRules {
     bool hits(RectCm r) => item.footprint.any(r.overlaps);
 
     if (plan.columns.any((c) => hits(c.rect))) return PlacementIssue.hitsColumn;
-    for (final c in plan.doorClearances) {
-      if (_belongsTo(c, room) && item.type.z < c.door.head && !_isCurtainFor(c, item) && hits(c.rect)) {
-        return PlacementIssue.blocksDoor;
-      }
-    }
     if (room.type == RoomType.corridor && item.type.z < 200) {
       final hall = room.outline.bounds, b = item.bounds;
       final free = hall.d > hall.w
@@ -59,6 +53,22 @@ class PlacementRules {
   }
 
   static double _max(double a, double b) => a > b ? a : b;
+
+  /// Door areas the piece stands in. Allowed, but worth showing in red.
+  List<DoorClearance> doorsInTheWay(PlacedItem item) => _hit(plan.doorClearances, item);
+
+  List<DoorClearance> _hit(List<DoorClearance> areas, PlacedItem item) {
+    final room = roomOf(item);
+    if (room == null || item.type.isRug) return const [];
+    return [
+      for (final c in areas)
+        if (_belongsTo(c, room) &&
+            item.type.z < c.door.head &&
+            !_isCurtainFor(c, item) &&
+            item.footprint.any(c.rect.overlaps))
+          c,
+    ];
+  }
 
   /// A door's clearance only matters on the side of the wall the room is on.
   bool _belongsTo(DoorClearance c, Room room) => room.outline.rects.any(c.rect.overlaps);
@@ -128,9 +138,13 @@ class PlacementRules {
     PlacedItem? best;
     var bestCost = double.infinity;
     void consider(PlacedItem candidate, double cost) {
-      if (cost < bestCost && check(candidate, others) == null) {
+      if (cost >= bestCost || check(candidate, others) != null) return;
+      // A spot in a door's way is the last resort.
+      final clear = doorsInTheWay(candidate).isEmpty && _hit(plan.slidingWalkways, candidate).isEmpty;
+      final total = clear ? cost : cost + 1e6;
+      if (total < bestCost) {
         best = candidate;
-        bestCost = cost;
+        bestCost = total;
       }
     }
 

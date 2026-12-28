@@ -59,8 +59,7 @@ class ApartmentScene {
   final List<RoomBox> floors;
   final List<OpeningBox> openings;
 
-  /// Where a walk starts: just inside the entrance, which the placement rules
-  /// always keep free, looking into the flat. Yaw is clockwise from +y.
+  /// Where a walk starts: just inside the entrance, looking into the flat. Yaw is clockwise from +y.
   ({double x, double y, double yaw}) get spawn {
     for (final c in plan.doorClearances) {
       final inside = plan.roomAt(c.rect.cx, c.rect.cy);
@@ -84,8 +83,10 @@ class ApartmentScene {
       for (final f in floors) {'room': f.roomId, ...f.box.toJson()},
     ],
     'openings': [
-      for (final o in openings) {'kind': o.opening.kind.name, 'alongY': o.alongY, ...o.box.toJson()},
+      for (final o in openings)
+        {'kind': o.opening.kind.name, 'alongY': o.alongY, 'sliding': o.opening.sliding, ...o.box.toJson()},
     ],
+    'doorZones': [for (final c in plan.doorClearances) Box3(c.rect, 0, 1).toJson()],
   };
 
   static Iterable<Box3> _cutWall(Solid wall, ApartmentPlan plan) sync* {

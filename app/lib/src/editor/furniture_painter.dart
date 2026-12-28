@@ -12,14 +12,15 @@ void paintFurniture(Canvas canvas, FurnitureType type, int color) {
     ..strokeWidth = 1.2
     ..color = const Color(0x59000000);
   for (final p in parts) {
-    final base = Color(p.finish == Finish.main ? color : p.finish.argb);
+    final base = Color(p.argb(color));
     // Higher surfaces catch more light, which keeps same-coloured parts legible.
     final lift = ((p.z + p.h) / type.h).clamp(0.0, 1.0);
     final shade = Color.lerp(const Color(0xFF000000), base, 0.78 + 0.22 * lift)!;
     final rect = Rect.fromLTRB(p.rect.x0, p.rect.y0, p.rect.x1, p.rect.y1);
-    final fill = Paint()..color = p.finish == Finish.glass ? shade.withValues(alpha: 0.7) : shade;
-    if (p.kind == PartKind.box) {
-      final r = RRect.fromRectAndRadius(rect, Radius.circular(p.bevel));
+    final fill = Paint()..color = p.finish.clear ? shade.withValues(alpha: 0.7) : shade;
+    if (p.kind == PartKind.box || p.kind == PartKind.cushion) {
+      final round = p.kind == PartKind.box ? p.bevel : rect.shortestSide * 0.3;
+      final r = RRect.fromRectAndRadius(rect, Radius.circular(round));
       canvas
         ..drawRRect(r, fill)
         ..drawRRect(r, outline);

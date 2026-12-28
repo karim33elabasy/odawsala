@@ -841,9 +841,9 @@
    ],
    "sill": 0,
    "height": 210,
-   "swing": null,
+   "swing": "sliding",
    "confidence": "assumed",
-   "note": "position and width are rough"
+   "note": "position and width are rough; sliding confirmed by the project owner"
   },
   {
    "id": "N01",
