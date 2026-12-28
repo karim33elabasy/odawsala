@@ -28,6 +28,10 @@ android {
 
     if (findProject(":unityLibrary") == null) {
         sourceSets.getByName("main").java.srcDir("src/noUnity/java")
+    } else {
+        // CI builds Flutter for arm64 only. An ABI with half the libraries would
+        // install on such a phone and then fail to start.
+        packaging.jniLibs.excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**")
     }
 
     androidResources {
