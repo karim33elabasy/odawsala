@@ -36,7 +36,8 @@ namespace OdaWSala.EditorTools
                 PlayerSettings.SetApplicationIdentifier(target, "com.odawsala.app");
             }
             PlayerSettings.colorSpace = ColorSpace.Linear;
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+            // Must match the ABIs Flutter builds, or the app fails to start on the odd one out.
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
             PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
             PlayerSettings.iOS.targetOSVersionString = "15.0";
