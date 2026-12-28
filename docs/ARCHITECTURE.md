@@ -62,8 +62,8 @@ moves the piece itself (it only shows the door areas): it shows the snapped posi
 
 - **Door swing:** unknown. Each door gets an assumed one (into the room, against the
   nearer side wall; `DoorSwing.assumed`) which the user can flip; the choice is saved with
-  the design. A square of the door's width on both sides turns red while a piece is
-  dragged, but furniture is allowed there. New pieces are put elsewhere if possible.
+  the design. A square of the door's width on both sides (60 cm at passages) turns red while
+  a piece is dragged, but furniture is allowed there. New pieces are put elsewhere if possible.
 - **Balcony door:** sliding, as confirmed by the project owner, so it has no such area.
 - **Corridor:** at least 60 cm must stay free beside anything placed in it.
 - **Furniture sizes:** typical market sizes, not specific products.
