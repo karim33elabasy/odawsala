@@ -35,11 +35,24 @@ jobs:
       HAS_UNITY: ${{ secrets.UNITY_LICENSE != '' }}
     outputs:
       exported: ${{ env.HAS_UNITY }}
+      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v7
 
+      # Taken before Unity adds files of its own.
+      - id: key
+        run: echo "key=unity-export-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look for an export of the same Unity files
+        id: export
+        uses: actions/cache/restore@v6
+        with:
+          path: app/android/unityLibrary
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
       - name: Make room for the Unity image
-        if: env.HAS_UNITY == 'true'
+        if: env.HAS_UNITY == 'true' && steps.export.outputs.cache-hit != 'true'
         run: |
           df -h
           sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet /usr/share/swift /opt/ghc \
@@ -49,7 +62,7 @@ jobs:
           df -h /
 
       - name: Reuse imported Unity assets
-        if: env.HAS_UNITY == 'true'
+        if: env.HAS_UNITY == 'true' && steps.export.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v6
         with:
           path: unity/Library
@@ -57,7 +70,7 @@ jobs:
           restore-keys: unity-library-
 
       - name: Export Unity
-        if: env.HAS_UNITY == 'true'
+        if: env.HAS_UNITY == 'true' && steps.export.outputs.cache-hit != 'true'
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -73,7 +86,7 @@ jobs:
           allowDirtyBuild: true
 
       - name: Disk after Unity
-        if: always() && env.HAS_UNITY == 'true'
+        if: always() && env.HAS_UNITY == 'true' && steps.export.outputs.cache-hit != 'true'
         run: |
           df -h /
           sudo chown -R "$USER" unity app
@@ -81,16 +94,16 @@ jobs:
 
       # Kept even after a failed export, so the next try is quicker.
       - uses: actions/cache/save@v6
-        if: always() && env.HAS_UNITY == 'true'
+        if: always() && env.HAS_UNITY == 'true' && steps.export.outputs.cache-hit != 'true'
         with:
           path: unity/Library
           key: unity-library-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/cache/save@v6
-        if: env.HAS_UNITY == 'true'
+        if: env.HAS_UNITY == 'true' && steps.export.outputs.cache-hit != 'true'
         with:
           path: app/android/unityLibrary
-          key: unity-export-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ steps.key.outputs.key }}
 
   apk:
     needs: unity
@@ -100,6 +113,8 @@ jobs:
       contents: write # publishes the release
     env:
       HAS_UNITY: ${{ needs.unity.outputs.exported }}
+      # Otherwise Gradle looks for the debug key under the runner's XDG_CONFIG_HOME.
+      ANDROID_USER_HOME: /home/runner/.android
     steps:
       - uses: actions/checkout@v7
 
@@ -107,7 +122,7 @@ jobs:
         if: env.HAS_UNITY == 'true'
         with:
           path: app/android/unityLibrary
-          key: unity-export-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ needs.unity.outputs.key }}
           fail-on-cache-miss: true
 
       - name: Point the export at this machine's Android tools
@@ -147,6 +162,15 @@ jobs:
       - name: Build APK
         working-directory: app
         run: flutter build apk --release --target-platform android-arm64 --build-number ${{ github.run_number }} --dart-define=UNITY=$HAS_UNITY
+
+      - name: Check the signature
+        run: |
+          print() { grep -oiE '([0-9a-f]{2}:?){32}' | head -1 | tr -d : | tr A-F a-f; }
+          key=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256: | print)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=$("$tools/apksigner" verify --print-certs app/build/app/outputs/flutter-apk/app-release.apk | grep SHA-256 | print)
+          echo "key $key"; echo "apk $apk"
+          test -n "$key" && test "$key" = "$apk"
 
       - name: Publish
         env:
