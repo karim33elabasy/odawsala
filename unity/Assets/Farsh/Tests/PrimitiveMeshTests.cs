@@ -1,0 +1,59 @@
+using System;
+using NUnit.Framework;
+
+namespace Farsh.Tests
+{
+    public class PrimitiveMeshTests
+    {
+        static readonly (string, PrimitiveMesh, double)[] Meshes =
+        {
+            ("sharp box", PrimitiveMesh.Box(2, 1, 0.5, 0), 1),
+            ("rounded box", PrimitiveMesh.Box(2, 1, 0.5, 0.05), 1),
+            ("box thinner than its bevel", PrimitiveMesh.Box(2, 0.02, 0.5, 0.05), 0.02),
+            ("cylinder", PrimitiveMesh.Cylinder(2, 1, 0.5), Math.PI / 4),
+            ("ellipsoid", PrimitiveMesh.Ellipsoid(2, 1, 0.5), Math.PI / 6),
+        };
+
+        [Test]
+        public void SurfacesAreClosedAndFaceOutwards()
+        {
+            foreach (var (name, mesh, expected) in Meshes)
+            {
+                // Signed volume is positive only if triangles face out, and is
+                // right only if the surface is closed.
+                double volume = 0;
+                for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                {
+                    var a = P(mesh, mesh.Triangles[i]);
+                    var b = P(mesh, mesh.Triangles[i + 1]);
+                    var c = P(mesh, mesh.Triangles[i + 2]);
+                    volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                             + a[1] * (b[2] * c[0] - b[0] * c[2])
+                             + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+                }
+                Assert.That(volume, Is.EqualTo(expected).Within(expected * 0.04), name);
+            }
+        }
+
+        [Test]
+        public void MeshesFillTheirStatedSize()
+        {
+            foreach (var (name, mesh, _) in Meshes)
+            {
+                double x = 0, z = 0;
+                for (int i = 0; i < mesh.VertexCount; i++)
+                {
+                    x = Math.Max(x, Math.Abs(P(mesh, i)[0]));
+                    z = Math.Max(z, Math.Abs(P(mesh, i)[2]));
+                    double nx = mesh.Normals[3 * i], ny = mesh.Normals[3 * i + 1], nz = mesh.Normals[3 * i + 2];
+                    Assert.That(nx * nx + ny * ny + nz * nz, Is.EqualTo(1).Within(1e-4), name);
+                }
+                Assert.That(x, Is.EqualTo(1).Within(1e-5), name);
+                Assert.That(z, Is.EqualTo(0.25).Within(1e-5), name);
+            }
+        }
+
+        static double[] P(PrimitiveMesh m, int i) =>
+            new double[] { m.Vertices[3 * i], m.Vertices[3 * i + 1], m.Vertices[3 * i + 2] };
+    }
+}

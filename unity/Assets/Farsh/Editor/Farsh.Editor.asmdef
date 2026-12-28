@@ -1,0 +1,7 @@
+{
+    "name": "Farsh.Editor",
+    "rootNamespace": "Farsh.EditorTools",
+    "references": ["FlutterEmbed.Editor"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}

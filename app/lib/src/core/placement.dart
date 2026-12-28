@@ -1,0 +1,204 @@
+import 'design.dart';
+import 'catalog.dart';
+import 'geometry.dart';
+import 'plan.dart';
+
+enum PlacementIssue {
+  outsideRoom('لازم تبقى جوه أوضة واحدة'),
+  hitsColumn('فيه عمود في المكان ده'),
+  blocksDoor('كده هتسد الباب'),
+  blocksCorridor('كده هتسد الطرقة'),
+  overlapsItem('فيه حاجة تانية في المكان ده');
+
+  const PlacementIssue(this.messageAr);
+  final String messageAr;
+}
+
+/// The single place that decides where furniture may stand. The 2D editor and
+/// the Unity view both go through it.
+class PlacementRules {
+  const PlacementRules(this.plan);
+
+  final ApartmentPlan plan;
+
+  static const double snapCm = 10;
+
+  Room? roomOf(PlacedItem item) {
+    for (final room in plan.rooms) {
+      if (room.furnishable && item.footprint.every(room.outline.containsRect)) return room;
+    }
+    return null;
+  }
+
+  PlacementIssue? check(PlacedItem item, Iterable<PlacedItem> others) {
+    final room = roomOf(item);
+    if (room == null) return PlacementIssue.outsideRoom;
+    if (item.type.isRug) return null; // Rugs lie under furniture, doors and all.
+
+    bool hits(RectCm r) => item.footprint.any(r.overlaps);
+
+    if (plan.columns.any((c) => hits(c.rect))) return PlacementIssue.hitsColumn;
+    for (final c in plan.doorClearances) {
+      if (_belongsTo(c, room) && item.type.z < c.door.head && !_isCurtainFor(c, item) && hits(c.rect)) {
+        return PlacementIssue.blocksDoor;
+      }
+    }
+    if (room.type == RoomType.corridor && item.type.z < 200) {
+      final hall = room.outline.bounds, b = item.bounds;
+      final free = hall.d > hall.w
+          ? _max(b.x0 - hall.x0, hall.x1 - b.x1)
+          : _max(b.y0 - hall.y0, hall.y1 - b.y1);
+      if (free < ApartmentPlan.walkwayCm) return PlacementIssue.blocksCorridor;
+    }
+    for (final o in others) {
+      if (o.id == item.id || o.type.isRug) continue;
+      if (item.type.z >= o.type.top - kEps || o.type.z >= item.type.top - kEps) continue;
+      if (o.footprint.any(hits)) return PlacementIssue.overlapsItem;
+    }
+    return null;
+  }
+
+  static double _max(double a, double b) => a > b ? a : b;
+
+  /// A door's clearance only matters on the side of the wall the room is on.
+  bool _belongsTo(DoorClearance c, Room room) => room.outline.rects.any(c.rect.overlaps);
+
+  bool _isCurtainFor(DoorClearance c, PlacedItem item) =>
+      item.type.shape == 'curtain' && c.door.kind == OpeningKind.balconyDoor;
+
+  /// Pulls the piece flush against nearby walls, columns and furniture.
+  PlacedItem snap(PlacedItem item, Iterable<PlacedItem> others) {
+    final b = item.bounds;
+    final room = plan.roomAt(item.x, item.y);
+    if (room == null) return item;
+    var bestX = double.infinity, bestY = double.infinity;
+
+    void tryX(double line, double y0, double y1) {
+      if (y0 >= b.y1 || y1 <= b.y0) return;
+      for (final delta in [line - b.x0, line - b.x1]) {
+        if (delta.abs() < bestX.abs()) bestX = delta;
+      }
+    }
+
+    void tryY(double line, double x0, double x1) {
+      if (x0 >= b.x1 || x1 <= b.x0) return;
+      for (final delta in [line - b.y0, line - b.y1]) {
+        if (delta.abs() < bestY.abs()) bestY = delta;
+      }
+    }
+
+    for (final e in room.outline.edges) {
+      e.vertical ? tryX(e.at, e.from, e.to) : tryY(e.at, e.from, e.to);
+    }
+    if (!item.type.isRug) {
+      for (final r in [
+        for (final c in plan.columns) c.rect,
+        for (final o in others)
+          if (o.id != item.id && !o.type.isRug) o.bounds,
+      ]) {
+        tryX(r.x0, r.y0, r.y1);
+        tryX(r.x1, r.y0, r.y1);
+        tryY(r.y0, r.x0, r.x1);
+        tryY(r.y1, r.x0, r.x1);
+      }
+    }
+    return item.copyWith(
+      x: bestX.abs() <= snapCm ? item.x + bestX : item.x,
+      y: bestY.abs() <= snapCm ? item.y + bestY : item.y,
+    );
+  }
+
+  /// First sensible free spot for a new piece: in [preferred] if given, then in
+  /// the rooms the piece is meant for. Null when nothing fits.
+  PlacedItem? findSpot(String id, FurnitureType type, List<PlacedItem> others, {Room? preferred}) {
+    final rooms = <Room>[
+      ?preferred,
+      for (final t in type.rooms) ...plan.rooms.where((r) => r.type == t),
+    ].where((r) => r.furnishable);
+    for (final room in rooms.toSet()) {
+      final spot = _spotIn(room, id, type, others);
+      if (spot != null) return spot;
+    }
+    return null;
+  }
+
+  static const _centred = {'rug', 'chandelier', 'dining_set', 'table'};
+
+  PlacedItem? _spotIn(Room room, String id, FurnitureType type, List<PlacedItem> others) {
+    PlacedItem? best;
+    var bestCost = double.infinity;
+    void consider(PlacedItem candidate, double cost) {
+      if (cost < bestCost && check(candidate, others) == null) {
+        best = candidate;
+        bestCost = cost;
+      }
+    }
+
+    if (_centred.contains(type.shape)) {
+      final c = room.outline.rects.reduce((a, b) => a.area >= b.area ? a : b);
+      for (var turns = 0; turns < 2; turns++) {
+        for (var dx = -120.0; dx <= 120; dx += 10) {
+          for (var dy = -120.0; dy <= 120; dy += 10) {
+            consider(
+              PlacedItem(id: id, type: type, x: c.cx + dx, y: c.cy + dy, quarterTurns: turns),
+              dx.abs() + dy.abs() + turns,
+            );
+          }
+        }
+      }
+      return best;
+    }
+
+    for (final e in room.outline.edges) {
+      // Turn the back (+y at rest) towards the wall behind this edge.
+      final turns = e.vertical ? (e.inward > 0 ? 1 : 3) : (e.inward > 0 ? 2 : 0);
+      final at = e.at + e.inward * type.d / 2;
+      final length = e.to - e.from;
+      if (length < type.w - kEps) continue;
+      for (var s = 0.0; ; s += 5) {
+        final last = s >= length - type.w;
+        final along = e.from + type.w / 2 + (last ? length - type.w : s);
+        final item = PlacedItem(
+          id: id,
+          type: type,
+          x: e.vertical ? at : along,
+          y: e.vertical ? along : at,
+          quarterTurns: turns,
+        );
+        consider(item, _wallCost(item, e, room));
+        if (last) break;
+      }
+    }
+    return best;
+  }
+
+  /// Lower is better: windows stay clear of tall pieces, curtains go to them,
+  /// beds and seating sit mid-wall, storage goes to the corners.
+  double _wallCost(PlacedItem item, Edge e, Room room) {
+    final b = item.bounds;
+    final from = e.vertical ? b.y0 : b.x0, to = e.vertical ? b.y1 : b.x1;
+    final offCentre = ((from + to) / 2 - (e.from + e.to) / 2).abs();
+    final toCorner = [from - e.from, e.to - to].reduce((a, b) => a < b ? a : b);
+    final curtain = item.type.shape == 'curtain';
+    var cost = const {'bed', 'sofa', 'tv_unit', 'gilded_seat', 'air_conditioner'}.contains(item.type.shape)
+        ? offCentre
+        : toCorner;
+    var atWindow = false;
+    for (final o in plan.openings) {
+      final glazed = o.kind == OpeningKind.window || o.kind == OpeningKind.balconyDoor;
+      if (!glazed || plan.runsAlongY(o) != e.vertical) continue;
+      final near = e.vertical
+          ? o.rect.inflate(1).contains(e.at, o.rect.cy)
+          : o.rect.inflate(1).contains(o.rect.cx, e.at);
+      if (!near) continue;
+      final o0 = e.vertical ? o.rect.y0 : o.rect.x0, o1 = e.vertical ? o.rect.y1 : o.rect.x1;
+      if (curtain) {
+        atWindow = true;
+        cost = ((o0 + o1) / 2 - (from + to) / 2).abs();
+      } else if (from < o1 && to > o0 && item.type.top > o.sill) {
+        cost += 1000;
+      }
+    }
+    return curtain && !atWindow ? cost + 1000 : cost;
+  }
+}

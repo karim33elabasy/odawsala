@@ -1,0 +1,7 @@
+{
+    "name": "Farsh.Core",
+    "rootNamespace": "Farsh",
+    "references": [],
+    "autoReferenced": false,
+    "noEngineReferences": true
+}

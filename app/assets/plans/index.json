@@ -1,0 +1,15 @@
+{
+ "categories": [
+  { "id": "social", "name_ar": "إسكان اجتماعي" }
+ ],
+ "plans": [
+  {
+   "id": "social_90_a",
+   "category": "social",
+   "name_ar": "نموذج أ",
+   "area_m2": 90,
+   "summary_ar": "٣ أوض نوم، رسبشن شكل L، مطبخ، حمام، منشر وبلكونة",
+   "asset": "assets/plans/social_90_a.json"
+  }
+ ]
+}

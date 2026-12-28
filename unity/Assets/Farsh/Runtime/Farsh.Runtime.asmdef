@@ -1,0 +1,6 @@
+{
+    "name": "Farsh.Runtime",
+    "rootNamespace": "Farsh",
+    "references": ["Farsh.Core", "FlutterEmbed.Runtime"],
+    "autoReferenced": true
+}

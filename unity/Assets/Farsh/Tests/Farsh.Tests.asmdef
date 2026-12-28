@@ -1,0 +1,10 @@
+{
+    "name": "Farsh.Tests",
+    "rootNamespace": "Farsh.Tests",
+    "references": ["Farsh.Core"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

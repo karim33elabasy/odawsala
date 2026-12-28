@@ -1,0 +1,13 @@
+.DS_Store
+# Exported from unity/ by tools/export_unity.sh
+app/android/unityLibrary/
+app/ios/unityLibrary/
+# Unity
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Ll]ogs/
+unity/[Uu]serSettings/
+unity/*.csproj
+unity/*.sln
+unity/*.slnx

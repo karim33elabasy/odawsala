@@ -1,0 +1,94 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Farsh.EditorTools
+{
+    /// <summary>
+    /// Prepares the project and exports it into the Flutter app. Used by
+    /// tools/export_unity.sh. By hand: run Farsh > Prepare project, then
+    /// Flutter Embed > Export project to Flutter app.
+    /// </summary>
+    public static class FarshBuild
+    {
+        const string ScenePath = "Assets/Farsh/Main.unity";
+        const string ResourcesPath = "Assets/Farsh/Resources";
+
+        /// <summary>Entry point for batch mode; needs -buildTarget and -exportPath.</summary>
+        public static void Export()
+        {
+            Prepare();
+            ProjectExporterBatchmode.ExportProject();
+        }
+
+        [MenuItem("Farsh/Prepare project")]
+        public static void Prepare()
+        {
+            CreateMaterials();
+            CreateScene();
+
+            foreach (var target in new[] { NamedBuildTarget.Android, NamedBuildTarget.iOS })
+            {
+                PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
+                PlayerSettings.SetApplicationIdentifier(target, "com.farsh.app");
+            }
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+            PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity;
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
+            AssetDatabase.SaveAssets();
+        }
+
+        static void CreateScene()
+        {
+            // Everything is created at run time by FarshBridge, so the scene is empty.
+            if (!File.Exists(ScenePath))
+            {
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                EditorSceneManager.SaveScene(scene, ScenePath);
+            }
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        }
+
+        static void CreateMaterials()
+        {
+            Directory.CreateDirectory(ResourcesPath);
+            AssetDatabase.Refresh();
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) throw new BuildFailedException("URP Lit shader not found; is URP installed?");
+
+            Save("FarshLit", () =>
+            {
+                var m = new Material(shader);
+                m.EnableKeyword("_EMISSION");
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                m.SetColor("_EmissionColor", Color.black);
+                return m;
+            });
+            Save("FarshGlass", () =>
+            {
+                var m = new Material(shader);
+                m.SetFloat("_Surface", 1);
+                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.renderQueue = (int)RenderQueue.Transparent;
+                m.SetColor("_BaseColor", new Color(1, 1, 1, 0.35f));
+                return m;
+            });
+        }
+
+        static void Save(string name, System.Func<Material> create)
+        {
+            string path = $"{ResourcesPath}/{name}.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) == null) AssetDatabase.CreateAsset(create(), path);
+        }
+    }
+}

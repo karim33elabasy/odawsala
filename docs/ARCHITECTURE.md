@@ -1,0 +1,69 @@
+# Architecture
+
+Flutter owns all data and rules. Unity only draws, and reports touches.
+
+```
+plan JSON ─► ApartmentPlan ─► ApartmentScene (boxes) ─┐
+catalog JSON ─► FurnitureType ─► ShapePart list ──────┼─► 2D canvas (Flutter)
+Design (items, wall colours) ◄─ EditorController ─────┴─► UnityLink ─► FarshBridge (Unity)
+                                      ▲                                    │
+                                      └──────── tap / drag / drop ─────────┘
+```
+
+- `app/lib/src/core` has no widgets. `placement.dart` is the only place that decides
+  what may stand where; a drag in 3D is checked by the same code as a drag in 2D.
+- `ApartmentScene` turns any plan into plain boxes with the openings already cut out, so
+  new plans, and later user-drawn ones, need no Unity change.
+- Furniture is built from primitives listed in `shapes.dart`. The 2D symbol and the 3D
+  model come from the same parts and cannot disagree. Real 3D models can replace them
+  later per piece; size, footprint and rules stay in the catalogue.
+
+## Coordinates
+
+Plan: cm, x right, y up the page, z height. Unity: `(x/100, z/100, y/100)`.
+`quarterTurns` is counter-clockwise on the plan, which is `-90°` yaw per turn in Unity.
+At rest a piece's back faces +y.
+
+## Messages
+
+JSON strings to `FarshBridge.Receive`:
+
+| type | fields | meaning |
+|---|---|---|
+| `ping` | | ask for `ready`; Unity outlives the screen that shows it |
+| `load` | `scene` | rebuild the empty flat, drop all items |
+| `put` | `id x y z turns ok rug parts` | add or rebuild a piece |
+| `move` | `id x y z turns ok` | `ok: false` tints it red |
+| `remove`, `select` | `id` | |
+| `paint` | `rooms: [{room, color}]` | |
+| `camera` | `mode: orbit \| walk` | orbit cuts the walls at 120 cm |
+| `walk` | `x y` | joystick, -1..1 |
+
+From Unity: `ready`, `tap {id}`, `drag {id, x, y}`, `drop`. During a drag Unity never
+moves the piece itself: it shows the snapped position Flutter sends back.
+
+## Builds without Unity
+
+`--dart-define=UNITY=true` turns the 3D view on. Without an export in
+`app/android/unityLibrary`, Gradle compiles the stand-in classes in
+`app/android/app/src/noUnity`, because the bridge loads Unity's classes at launch.
+
+## Assumptions made where the plan has no data
+
+- **Door swing:** unknown. Doors are drawn without a leaf, and a square of the door's
+  width is kept free on both sides. Passages and the balcony door keep 60 cm.
+- **Corridor:** at least 60 cm must stay free beside anything placed in it.
+- **Furniture sizes:** typical market sizes, not specific products.
+- **Not shown:** bathroom window, plumbing and electrical points, beam drops.
+
+## Limits
+
+- Walls and rooms must be parallel to x or y; other plans are refused when loading.
+- Furniture turns in 90° steps.
+- One design is kept per plan, on the device only.
+
+## Third-party
+
+`unity/Assets/Settings`, the two URP assets beside it and `unity/ProjectSettings` started
+from the example project of flutter_embed_unity (MIT, © 2023 James Allen). Cairo is under
+the OFL, see `app/assets/fonts/OFL.txt`.
