@@ -68,7 +68,13 @@ namespace OdaWSala.Tests
         [Test]
         public void PatternsRepeatWithoutASeam()
         {
-            foreach (var p in new[] { SurfacePattern.Wood(), SurfacePattern.Fabric(), SurfacePattern.Tile() })
+            foreach (var p in new[]
+            {
+                SurfacePattern.Wood(), SurfacePattern.Fabric(), SurfacePattern.Tile(), SurfacePattern.Leather(),
+                SurfacePattern.Marble(), SurfacePattern.MarbleTile(), SurfacePattern.Brushed(), SurfacePattern.Planks(),
+                SurfacePattern.Herringbone(), SurfacePattern.Terrazzo(), SurfacePattern.Checker(),
+                SurfacePattern.Cement(), SurfacePattern.Concrete(),
+            })
             {
                 double inside = 0, seam = 0;
                 for (int y = 0; y < p.Size; y++)

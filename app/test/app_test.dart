@@ -1,4 +1,5 @@
 import 'package:oda_w_sala/main.dart';
+import 'package:oda_w_sala/src/editor/inspector.dart';
 import 'package:oda_w_sala/src/editor/plan_canvas.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,13 +34,45 @@ void main() {
       expect(find.byTooltip('لف'), findsOneWidget);
       await tester.tap(find.byTooltip('لف'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('اللون'));
+      await tester.tap(find.byTooltip('الخصائص'));
+      await tester.pumpAndSettle();
+      expect(find.text('210 سم'), findsOneWidget);
+      await tester.tap(find.byTooltip('زوّد الطول'));
+      await tester.pumpAndSettle();
+      expect(find.text('215 سم'), findsOneWidget);
+      await tester.tap(find.text('الشكل'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('مودرن'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('اللون والخامة'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('جلد'));
+      await tester.pumpAndSettle();
+      final burgundy = find.text('نبيتي', skipOffstage: false);
+      await tester.dragUntilVisible(
+        burgundy,
+        find.descendant(of: find.byType(Inspector), matching: find.byType(ListView)).last,
+        const Offset(0, -60),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('نبيتي'));
-      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('اقفل الخصائص'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('ألوان الحيطان'));
+      await tester.tap(find.byTooltip('دوّر'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'ثلاجة');
+      await tester.pumpAndSettle();
+      expect(find.text('تلاجة'), findsOneWidget);
+      await tester.tap(find.byTooltip('اقفل البحث'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('الأرضيات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('رخام'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الحيطان'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('بيج'));
       await tester.pumpAndSettle();

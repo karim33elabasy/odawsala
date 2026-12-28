@@ -1,5 +1,8 @@
+import 'package:oda_w_sala/src/core/catalog.dart';
 import 'package:oda_w_sala/src/core/design.dart';
+import 'package:oda_w_sala/src/core/floors.dart';
 import 'package:oda_w_sala/src/core/placement.dart';
+import 'package:oda_w_sala/src/core/shapes.dart';
 import 'package:oda_w_sala/src/editor/editor_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,19 +16,45 @@ void main() {
   PlacedItem put(String type, double x, double y, [int turns = 0, String id = 'a']) =>
       PlacedItem(id: id, type: catalog.find(type)!, x: x, y: y, quarterTurns: turns);
 
-  test('every catalogue shape stays inside its stated size', () {
-    for (final t in catalog.all) {
-      expect(catalog.categories.map((c) => c.id), contains(t.categoryId), reason: t.id);
-      for (final p in t.parts) {
-        expect(p.w > 0 && p.d > 0 && p.h > 0, isTrue, reason: '${t.id} has an empty part');
-        expect(p.rect.x0, greaterThanOrEqualTo(-t.w / 2 - 1), reason: t.id);
-        expect(p.rect.x1, lessThanOrEqualTo(t.w / 2 + 1), reason: t.id);
-        expect(p.rect.y0, greaterThanOrEqualTo(-t.d / 2 - 1), reason: t.id);
-        expect(p.rect.y1, lessThanOrEqualTo(t.d / 2 + 1), reason: t.id);
-        expect(p.z, greaterThanOrEqualTo(0), reason: t.id);
+  // Smallest, listed and largest size of every design.
+  Iterable<FurnitureType> variants(FurnitureType t) sync* {
+    for (final design in t.designs) {
+      final made = t.designed(design);
+      yield made;
+      for (final pick in [
+        for (final w in const [0, 1])
+          for (final d in const [0, 1])
+            for (final h in const [0, 1]) {Measure.w: w, Measure.d: d, Measure.h: h},
+      ]) {
+        var v = made;
+        for (final m in t.measures.where((m) => m != Measure.z)) {
+          final (lo, hi) = v.range(m, plan.ceiling);
+          v = v.resized(m, pick[m] == 0 ? lo : hi);
+        }
+        yield v;
       }
-      expect(t.top, lessThanOrEqualTo(plan.ceiling), reason: t.id);
     }
+  }
+
+  test('every design stays inside its stated size, however it is resized', () {
+    final wrong = <String>{};
+    for (final listed in catalog.all) {
+      expect(catalog.categories.map((c) => c.id), contains(listed.categoryId), reason: listed.id);
+      expect(listed.designs.length, greaterThan(1), reason: listed.shape);
+      expect({for (final d in listed.designs) d.id}, hasLength(listed.designs.length));
+      for (final t in variants(listed)) {
+        final what = '${t.shape}/${t.design.id} ${t.w}x${t.d}x${t.h}';
+        for (final p in t.parts) {
+          if (!(p.w > 0 && p.d > 0 && p.h > 0)) wrong.add('$what: empty part');
+          if (p.z < -0.01) wrong.add('$what: below its base');
+          if (p.rect.x0 < -t.w / 2 - 1 || p.rect.x1 > t.w / 2 + 1) wrong.add('$what: too wide');
+          if (p.rect.y0 < -t.d / 2 - 1 || p.rect.y1 > t.d / 2 + 1) wrong.add('$what: too deep');
+        }
+        if (t.mainFinish == null && t.accents.isEmpty) wrong.add('$what: nothing to colour');
+        if (t.top > plan.ceiling + 0.01) wrong.add('$what: through the ceiling');
+      }
+    }
+    expect(wrong, isEmpty, reason: wrong.join('\n'));
   });
 
   test('every catalogue piece fits somewhere in the empty flat', () {
@@ -160,6 +189,111 @@ void main() {
       final back = Design.fromJson(saved!.toJson(), catalog);
       expect(back.toJson(), saved!.toJson());
       expect(back.items.single.color, 0xFF010203);
+    });
+
+    test('a piece keeps its size, design, material and colours', () {
+      Design? saved;
+      final c = editor((d) => saved = d)..add(catalog.find('sofa_3')!);
+      c
+        ..resizeTo(Measure.w, 240)
+        ..endResize()
+        ..designSelected(c.selected!.type.designs[1])
+        ..materialSelected(Finish.leather)
+        ..accentSelected(Finish.soft, 0xFF112233);
+      final back = Design.fromJson(saved!.toJson(), catalog).items.single;
+      expect((back.type.w, back.type.design.id), (240, 'modern'));
+      expect(back.toJson(), c.selected!.toJson());
+      expect(back.type.parts.map(back.finishOf), contains(Finish.leather));
+      c.resetSelected();
+      expect(c.selected!.customised, isFalse);
+    });
+
+    test('resizing keeps the back on the wall and refuses what cannot fit', () {
+      final c = editor()..add(catalog.find('wardrobe_4')!);
+      final before = c.selected!;
+      final walls = rules.wallsTouched(before);
+      c
+        ..resizeTo(Measure.d, 75)
+        ..endResize();
+      expect(c.selected!.type.d, 75);
+      expect(rules.wallsTouched(c.selected!), walls);
+      expect(rules.check(c.selected!, c.items), isNull);
+      c
+        ..resizeTo(Measure.w, 380)
+        ..endResize();
+      expect(c.takeNotice(), contains('المقاس'));
+      expect(c.selected!.type.w, before.type.w);
+    });
+
+    test('small appliances stand on a counter, travel with it and come down', () {
+      final c = editor()
+        ..selectRoom('kitchen')
+        ..add(catalog.find('kitchen_base_80')!);
+      final counter = c.selected!;
+      c.add(catalog.find('microwave')!);
+      final micro = c.selected!;
+      expect(micro.type.z, counter.type.top);
+      c.selectItem(counter.id);
+      final offset = (micro.x - counter.x, micro.y - counter.y);
+      c
+        ..dragTo(counter.id, 150, 485)
+        ..endDrag();
+      final moved = c.items.firstWhere((i) => i.id == counter.id);
+      final rider = c.items.firstWhere((i) => i.id == micro.id);
+      expect(rider.x - moved.x, closeTo(offset.$1, 0.01));
+      expect(rider.y - moved.y, closeTo(offset.$2, 0.01));
+      c.removeSelected();
+      expect(c.items.single.type.z, 0);
+    });
+
+    test('dropping a card on the plan puts the piece there', () {
+      final c = editor()..addAt(catalog.find('nightstand')!, 500, 1150);
+      expect(c.selected!.x, closeTo(500, 10));
+      expect(c.selected!.bounds.y1, closeTo(1190, 0.01));
+      expect(c.recent.single.id, 'nightstand');
+    });
+
+    test('floors and door swings are saved and undone', () {
+      Design? saved;
+      final c = editor((d) => saved = d);
+      final door = c.doors.firstWhere((d) => d.id == 'D05');
+      final assumed = c.swingOf(door);
+      c
+        ..layFloor('kitchen', const Floor(FloorKind.checker, 0xFFEEEEEE))
+        ..selectDoor('D05')
+        ..flipHinge();
+      expect(c.swingOf(door).hingeAtEnd, !assumed.hingeAtEnd);
+      final back = Design.fromJson(saved!.toJson(), catalog);
+      expect(back.floors['kitchen']!.kind, FloorKind.checker);
+      expect(back.swingOf(plan, door).hingeAtEnd, !assumed.hingeAtEnd);
+      c
+        ..undo()
+        ..undo();
+      expect(c.design.floors, isEmpty);
+    });
+
+    test('doors open into rooms, not the corridor', () {
+      final c = editor();
+      for (final door in c.doors.where((d) => !d.sliding)) {
+        final leaf = c.swingOf(door).leaf(door.rect, plan.runsAlongY(door));
+        final x = (leaf.openX + leaf.x) / 2, y = (leaf.openY + leaf.y) / 2;
+        final into = plan.roomsBeside(door).where((r) => r.type.name != 'corridor');
+        expect(
+          into.any((r) => r.outline.rects.any((q) => q.inflate(1).contains(x, y))),
+          isTrue,
+          reason: door.id,
+        );
+      }
+    });
+
+    test('search forgives spelling, and suggestions fit the room', () {
+      expect(catalog.search('ثلاجه').first.shape, 'fridge');
+      expect(catalog.search('كنبه').first.shape, 'sofa');
+      expect(catalog.search('   '), isEmpty);
+      final kitchen = plan.rooms.firstWhere((r) => r.id == 'kitchen').type;
+      final first = catalog.suggest(kitchen, const {});
+      expect(first.first.rooms, contains(kitchen));
+      expect(catalog.suggest(kitchen, {first.first.id}).first.id, isNot(first.first.id));
     });
 
     test('filling the flat never yields an illegal layout, and then says it is full', () {

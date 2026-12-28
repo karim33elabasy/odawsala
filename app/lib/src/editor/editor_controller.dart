@@ -2,8 +2,12 @@ import 'package:flutter/foundation.dart';
 
 import '../core/catalog.dart';
 import '../core/design.dart';
+import '../core/doors.dart';
+import '../core/floors.dart';
+import '../core/geometry.dart';
 import '../core/placement.dart';
 import '../core/plan.dart';
+import '../core/shapes.dart';
 
 /// Owns the design being edited. Every change, from the 2D plan or from Unity,
 /// goes through here so undo, saving and the placement rules always apply.
@@ -19,8 +23,11 @@ class EditorController extends ChangeNotifier {
   Design _design;
   final List<Design> _undo = [], _redo = [];
   PlacedItem? _dragged;
+  bool _resizing = false;
   String? _selectedId;
   String? _selectedRoomId;
+  String? _doorId;
+  final Set<String> _openDoors = {};
   String? _notice;
 
   static const int _historyLimit = 100;
@@ -30,18 +37,78 @@ class EditorController extends ChangeNotifier {
   bool get canRedo => _redo.isNotEmpty;
   String? get selectedRoomId => _selectedRoomId;
   String? get selectedId => _selectedId;
-  bool get dragging => _dragged != null;
+  bool get dragging => _dragged != null && !_resizing;
 
   /// Items as they should be drawn now, including an uncommitted drag.
-  List<PlacedItem> get items => [for (final i in _design.items) i.id == _dragged?.id ? _dragged! : i];
+  List<PlacedItem> get items => _dragged == null ? [..._design.items] : _withChanged(_dragged!);
+
+  /// The design's items with [item] in its new state, and whatever stands on
+  /// it carried along.
+  List<PlacedItem> _withChanged(PlacedItem item) {
+    final before = _design.items.where((i) => i.id == item.id).firstOrNull;
+    if (before == null) return [..._design.items, item];
+    final riders = {
+      for (final i in _design.items)
+        if (i.type.onTop && i.type.z > 0 && rules.supportOf(i, _design.items)?.id == item.id) i.id,
+    };
+    if (riders.isEmpty) {
+      return [for (final i in _design.items) i.id == item.id ? item : i];
+    }
+    final turn = (item.quarterTurns - before.quarterTurns) % 4;
+    PlacedItem carried(PlacedItem r) {
+      final at = RectCm(r.x - before.x, r.y - before.y, r.x - before.x, r.y - before.y).rotated(turn);
+      return rules.rest(
+        r.copyWith(x: item.x + at.cx, y: item.y + at.cy, quarterTurns: r.quarterTurns + turn),
+        [item],
+      );
+    }
+
+    return [
+      for (final i in _design.items)
+        if (i.id == item.id) item else if (riders.contains(i.id)) carried(i) else i,
+    ];
+  }
+
+  PlacementIssue? _issueOf(PlacedItem item) {
+    final all = _withChanged(item);
+    final carried = {
+      for (final i in all)
+        if (!_design.items.contains(i)) i.id,
+    };
+    for (final i in all) {
+      if (!carried.contains(i.id)) continue;
+      final issue = rules.check(i, all);
+      if (issue != null) return issue;
+    }
+    return null;
+  }
 
   PlacedItem? get selected => items.where((i) => i.id == _selectedId).firstOrNull;
 
   /// Why the piece being dragged cannot stay where it is, if it cannot.
-  PlacementIssue? get dragIssue => _dragged == null ? null : rules.check(_dragged!, _design.items);
+  PlacementIssue? get dragIssue => _dragged == null ? null : _issueOf(_dragged!);
 
   /// Doors the piece being dragged would be in the way of.
   List<DoorClearance> get doorsInTheWay => _dragged == null ? const [] : rules.doorsInTheWay(_dragged!);
+
+  /// Whether the properties of the selected piece are on show.
+  bool get inspecting => _inspecting;
+  bool _inspecting = false;
+
+  void inspect(bool on) {
+    _inspecting = on;
+    notifyListeners();
+  }
+
+  /// What the user added lately, newest first.
+  List<FurnitureType> get recent => _recent;
+  final List<FurnitureType> _recent = [];
+
+  /// Catalogue ids of the pieces in [room], or anywhere.
+  Set<String> presentIn(Room? room) => {
+    for (final i in _design.items)
+      if (room == null || rules.roomOf(i) == room) i.type.id,
+  };
 
   /// Returns the pending message for the user once, then clears it.
   String? takeNotice() {
@@ -70,6 +137,7 @@ class EditorController extends ChangeNotifier {
   void _step(List<Design> from, List<Design> to) {
     if (from.isEmpty) return;
     _dragged = null;
+    _resizing = false;
     to.add(_design);
     _design = from.removeLast();
     if (_design.items.every((i) => i.id != _selectedId)) _selectedId = null;
@@ -78,16 +146,67 @@ class EditorController extends ChangeNotifier {
   }
 
   void selectItem(String? id) {
-    if (_selectedId == id) return;
+    if (_selectedId == id && _doorId == null) return;
     _selectedId = id;
+    _doorId = null;
     notifyListeners();
   }
 
   void selectRoom(String? id) {
     _selectedRoomId = id;
     _selectedId = null;
+    _doorId = null;
     notifyListeners();
   }
+
+  // Doors -----------------------------------------------------------------
+
+  /// Every door that opens and closes.
+  late final List<Opening> doors = [
+    for (final o in plan.openings)
+      if (o.kind == OpeningKind.door || o.kind == OpeningKind.balconyDoor) o,
+  ];
+
+  Opening? get selectedDoor => doors.where((d) => d.id == _doorId).firstOrNull;
+  bool isOpen(String doorId) => _openDoors.contains(doorId);
+  String doorName(Opening door) {
+    if (door.kind == OpeningKind.balconyDoor) return 'باب البلكونة';
+    final into = plan.roomsBeside(door).where((r) => r.type != RoomType.corridor).firstOrNull;
+    if (plan.roomsBeside(door).length < 2) return 'باب الشقة';
+    return into == null ? 'باب' : 'باب ${into.nameAr}';
+  }
+
+  DoorSwing swingOf(Opening door) => _design.swingOf(plan, door);
+
+  void selectDoor(String? id) {
+    if (_doorId == id) return;
+    _doorId = id;
+    if (id != null) _selectedId = null;
+    notifyListeners();
+  }
+
+  /// Opening a door is looking around, not designing, so it is not undoable.
+  void toggleDoor(String id) {
+    if (!_openDoors.remove(id)) _openDoors.add(id);
+    notifyListeners();
+  }
+
+  void toggleAllDoors() {
+    _openDoors.length == doors.length ? _openDoors.clear() : _openDoors.addAll(doors.map((d) => d.id));
+    notifyListeners();
+  }
+
+  void flipHinge() => _swing((s) => s.copyWith(hingeAtEnd: !s.hingeAtEnd));
+  void flipSide() => _swing((s) => s.copyWith(positiveSide: !s.positiveSide));
+
+  void _swing(DoorSwing Function(DoorSwing) change) {
+    final door = selectedDoor;
+    if (door == null || door.sliding) return;
+    _openDoors.add(door.id);
+    _commit(_design.copyWith(doors: {..._design.doors, door.id: change(swingOf(door))}));
+  }
+
+  // Furniture -------------------------------------------------------------
 
   String _newId() {
     var n = _design.items.length + 1;
@@ -104,29 +223,49 @@ class EditorController extends ChangeNotifier {
       _say('مفيش مكان فاضي يكفي «${type.nameAr}»');
       return;
     }
-    _selectedId = spot.id;
-    _commit(_design.copyWith(items: [..._design.items, spot]));
+    _insert(spot);
     if (room != null && rules.roomOf(spot) != room) {
       _say('«${type.nameAr}» مالهاش مكان في ${room.nameAr}، اتحطت في ${rules.roomOf(spot)!.nameAr}');
     }
   }
 
-  void _replace(PlacedItem item) =>
-      _commit(_design.copyWith(items: [for (final i in _design.items) i.id == item.id ? item : i]));
+  /// Puts a new piece where the user dropped it, or as near as it fits.
+  void addAt(FurnitureType type, double x, double y) {
+    final dropped = PlacedItem(id: _newId(), type: type, x: x, y: y);
+    final wall = rules.facingRoom(dropped);
+    final spot = rules.settle(rules.snap(wall, _design.items, within: 30), _design.items, reach: 150);
+    spot == null ? _say('«${type.nameAr}» مالهاش مكان هنا') : _insert(spot);
+  }
+
+  void _insert(PlacedItem item) {
+    _selectedId = item.id;
+    _doorId = null;
+    _recent
+      ..remove(item.type.base)
+      ..insert(0, item.type.base);
+    if (_recent.length > 12) _recent.removeLast();
+    _commit(_design.copyWith(items: [..._design.items, item]));
+  }
+
+  void _replace(PlacedItem item) => _commit(_design.copyWith(items: _withChanged(item)));
 
   void removeSelected() {
     final id = _selectedId;
     if (id == null) return;
     _dragged = null;
+    _resizing = false;
     _selectedId = null;
-    _commit(
-      _design.copyWith(
-        items: [
-          for (final i in _design.items)
-            if (i.id != id) i,
-        ],
-      ),
-    );
+    final left = [
+      for (final i in _design.items)
+        if (i.id != id) i,
+    ];
+    // What stood on the piece comes down to the floor, or goes to a free spot.
+    for (final (n, i) in left.indexed) {
+      if (!i.type.onTop) continue;
+      final down = rules.settle(i, left);
+      if (down != null) left[n] = down;
+    }
+    _commit(_design.copyWith(items: left));
   }
 
   void duplicateSelected() {
@@ -158,7 +297,7 @@ class EditorController extends ChangeNotifier {
       _design.copyWith(
         items: [
           ..._design.items,
-          spot.copyWith(color: source.color),
+          spot.copyWith(color: source.color, material: source.material, accents: source.accents),
         ],
       ),
     );
@@ -170,28 +309,84 @@ class EditorController extends ChangeNotifier {
     final source = selected;
     if (source == null) return;
     final turned = source.copyWith(quarterTurns: source.quarterTurns + 1);
-    const reach = 80, step = 10;
-    PlacedItem? best;
-    var bestDistance = double.infinity;
-    for (var dx = -reach; dx <= reach; dx += step) {
-      for (var dy = -reach; dy <= reach; dy += step) {
-        final distance = (dx * dx + dy * dy).toDouble();
-        if (distance >= bestDistance) continue;
-        final moved = turned.copyWith(x: turned.x + dx, y: turned.y + dy);
-        final candidate = distance == 0 ? moved : rules.snap(moved, _design.items);
-        if (rules.check(candidate, _design.items) == null) {
-          best = candidate;
-          bestDistance = distance;
-        }
-      }
-    }
+    final best = _settled(turned);
     best == null ? _say('مفيش مساحة كفاية للّف هنا') : _replace(best);
+  }
+
+  PlacedItem? _settled(PlacedItem item) {
+    if (_issueOf(item) == null) return item;
+    final best = rules.settle(item, _design.items);
+    return best == null || _issueOf(best) != null ? null : best;
   }
 
   void colorSelected(int argb) {
     final item = selected;
     if (item != null) _replace(item.copyWith(color: argb));
   }
+
+  void accentSelected(Finish surface, int argb) {
+    final item = selected;
+    if (item != null) _replace(item.copyWith(accents: {...item.accents, surface: argb}));
+  }
+
+  void materialSelected(Finish material) {
+    final item = selected;
+    if (item != null) _replace(item.copyWith(material: material));
+  }
+
+  void designSelected(ShapeDesign design) {
+    final item = selected;
+    if (item != null) _replace(item.copyWith(type: item.type.designed(design)));
+  }
+
+  /// Shows the selected piece at a new size without committing to it, so it can
+  /// follow a slider. A side that touches a wall stays there.
+  void resizeTo(Measure m, double value) {
+    final source = _design.items.where((i) => i.id == _selectedId).firstOrNull;
+    if (source == null) return;
+    final from = _dragged ?? source;
+    final next = source.copyWith(type: from.type.resized(m, value));
+    final walls = rules.wallsTouched(source);
+    final a = source.bounds, b = next.bounds;
+    double hold(bool low, bool high, double atLow, double atHigh) => low == high ? 0 : (low ? atLow : atHigh);
+    _resizing = true;
+    _dragged = next.copyWith(
+      x: next.x + hold(walls.x0, walls.x1, a.x0 - b.x0, a.x1 - b.x1),
+      y: next.y + hold(walls.y0, walls.y1, a.y0 - b.y0, a.y1 - b.y1),
+    );
+    notifyListeners();
+  }
+
+  /// Keeps the size shown by [resizeTo], moving the piece a little if it has to.
+  void endResize() {
+    final item = _dragged;
+    if (item == null || !_resizing) return;
+    final fits = _settled(item);
+    _dragged = null;
+    _resizing = false;
+    fits == null ? _say('المقاس ده مش هيكفي هنا') : _replace(fits);
+  }
+
+  /// Back to the catalogue's size, design and colours.
+  void resetSelected() {
+    final item = selected;
+    if (item == null) return;
+    final fits = _settled(rules.rest(item.reset(), _design.items));
+    fits == null ? _say('المقاس الأصلي مش هيكفي هنا') : _replace(fits);
+  }
+
+  // Walls and floors ------------------------------------------------------
+
+  /// In one room, or in the whole flat when [roomId] is null.
+  void layFloor(String? roomId, Floor floor) => _commit(
+    _design.copyWith(
+      floors: {
+        ..._design.floors,
+        for (final r in plan.rooms)
+          if (roomId == null ? r.furnishable : r.id == roomId) r.id: floor,
+      },
+    ),
+  );
 
   void paintRoom(String roomId, int argb) =>
       _commit(_design.copyWith(wallColors: {..._design.wallColors, roomId: argb}));
@@ -209,14 +404,17 @@ class EditorController extends ChangeNotifier {
     final base = _design.items.where((i) => i.id == id).firstOrNull;
     if (base == null) return;
     _selectedId = id;
-    _dragged = rules.snap(base.copyWith(x: x, y: y), _design.items);
+    _doorId = null;
+    _resizing = false;
+    final others = _design.items;
+    _dragged = rules.rest(rules.snap(base.copyWith(x: x, y: y), others), others);
     notifyListeners();
   }
 
   /// Keeps the piece where it is if allowed, otherwise puts it back.
   void endDrag() {
     final item = _dragged;
-    if (item == null) return;
+    if (item == null || _resizing) return;
     final issue = dragIssue;
     _dragged = null;
     issue == null ? _replace(item) : _say(issue.messageAr);

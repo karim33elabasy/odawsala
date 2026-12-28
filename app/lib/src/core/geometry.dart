@@ -22,6 +22,8 @@ class RectCm {
 
   bool contains(double x, double y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 
+  bool containsRect(RectCm o) => o.x0 >= x0 && o.x1 <= x1 && o.y0 >= y0 && o.y1 <= y1;
+
   /// Null when the two do not share any area.
   RectCm? intersect(RectCm o) {
     if (!overlaps(o)) return null;

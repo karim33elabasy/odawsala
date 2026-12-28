@@ -1,5 +1,5 @@
-import 'design.dart';
 import 'catalog.dart';
+import 'design.dart';
 import 'geometry.dart';
 import 'plan.dart';
 
@@ -52,6 +52,24 @@ class PlacementRules {
     return null;
   }
 
+  /// The piece at the height of whatever it stands on: the highest surface
+  /// that holds all of it, or the floor.
+  PlacedItem rest(PlacedItem item, Iterable<PlacedItem> others) {
+    if (!item.type.onTop) return item;
+    final z = supportOf(item, others)?.type.top ?? 0;
+    return z == item.type.z ? item : item.copyWith(type: item.type.resized(Measure.z, z));
+  }
+
+  PlacedItem? supportOf(PlacedItem item, Iterable<PlacedItem> others) {
+    PlacedItem? best;
+    for (final o in others) {
+      if (o.id == item.id || !o.type.isSurface || o.type.top + item.type.h > plan.ceiling) continue;
+      if (!o.footprint.any((r) => r.inflate(1).containsRect(item.bounds))) continue;
+      if (best == null || o.type.top > best.type.top) best = o;
+    }
+    return best;
+  }
+
   static double _max(double a, double b) => a > b ? a : b;
 
   /// Door areas the piece stands in. Allowed, but worth showing in red.
@@ -77,7 +95,7 @@ class PlacementRules {
       item.type.shape == 'curtain' && c.door.kind == OpeningKind.balconyDoor;
 
   /// Pulls the piece flush against nearby walls, columns and furniture.
-  PlacedItem snap(PlacedItem item, Iterable<PlacedItem> others) {
+  PlacedItem snap(PlacedItem item, Iterable<PlacedItem> others, {double within = snapCm}) {
     final b = item.bounds;
     final room = plan.roomAt(item.x, item.y);
     if (room == null) return item;
@@ -100,7 +118,8 @@ class PlacementRules {
     for (final e in room.outline.edges) {
       e.vertical ? tryX(e.at, e.from, e.to) : tryY(e.at, e.from, e.to);
     }
-    if (!item.type.isRug) {
+    // Small things move freely over the surface they stand on.
+    if (!item.type.isRug && !(item.type.onTop && supportOf(item, others) != null)) {
       for (final r in [
         for (final c in plan.columns) c.rect,
         for (final o in others)
@@ -113,9 +132,62 @@ class PlacementRules {
       }
     }
     return item.copyWith(
-      x: bestX.abs() <= snapCm ? item.x + bestX : item.x,
-      y: bestY.abs() <= snapCm ? item.y + bestY : item.y,
+      x: bestX.abs() <= within ? item.x + bestX : item.x,
+      y: bestY.abs() <= within ? item.y + bestY : item.y,
     );
+  }
+
+  /// Which sides of the piece touch a wall of its room.
+  ({bool x0, bool x1, bool y0, bool y1}) wallsTouched(PlacedItem item) {
+    final b = item.bounds;
+    final edges = roomOf(item)?.outline.edges ?? const <Edge>[];
+    bool at(bool vertical, double line) => edges.any(
+      (e) =>
+          e.vertical == vertical &&
+          (e.at - line).abs() < 1 &&
+          (vertical ? e.from < b.y1 && e.to > b.y0 : e.from < b.x1 && e.to > b.x0),
+    );
+    return (x0: at(true, b.x0), x1: at(true, b.x1), y0: at(false, b.y0), y1: at(false, b.y1));
+  }
+
+  /// Turns a piece dropped close to a wall so its back is against it.
+  PlacedItem facingRoom(PlacedItem item) {
+    final room = plan.roomAt(item.x, item.y);
+    if (room == null || _centred.contains(item.type.shape)) return item;
+    var nearest = 80.0;
+    var turns = item.quarterTurns;
+    for (final e in room.outline.edges) {
+      final along = e.vertical ? item.y : item.x, across = e.vertical ? item.x : item.y;
+      final distance = (across - e.at).abs();
+      if (along < e.from || along > e.to || distance >= nearest) continue;
+      nearest = distance;
+      turns = _backTo(e);
+    }
+    return item.copyWith(quarterTurns: turns);
+  }
+
+  /// Turns that put a piece's back (+y at rest) towards the wall behind [e].
+  static int _backTo(Edge e) => e.vertical ? (e.inward > 0 ? 1 : 3) : (e.inward > 0 ? 2 : 0);
+
+  /// The nearest place where the piece may stand, up to [reach] cm away.
+  PlacedItem? settle(PlacedItem item, List<PlacedItem> others, {int reach = 80}) {
+    const step = 10;
+    final here = rest(item, others);
+    if (check(here, others) == null) return here;
+    PlacedItem? best;
+    var bestDistance = double.infinity;
+    for (var dx = -reach; dx <= reach; dx += step) {
+      for (var dy = -reach; dy <= reach; dy += step) {
+        final distance = (dx * dx + dy * dy).toDouble();
+        if (distance >= bestDistance) continue;
+        final candidate = rest(snap(item.copyWith(x: item.x + dx, y: item.y + dy), others), others);
+        if (check(candidate, others) == null) {
+          best = candidate;
+          bestDistance = distance;
+        }
+      }
+    }
+    return best;
   }
 
   /// First sensible free spot for a new piece: in [preferred] if given, then in
@@ -132,9 +204,13 @@ class PlacementRules {
     return null;
   }
 
-  static const _centred = {'rug', 'chandelier', 'dining_set', 'table'};
+  static const _centred = {'rug', 'chandelier', 'ceiling_fan', 'dining_set', 'table'};
 
   PlacedItem? _spotIn(Room room, String id, FurnitureType type, List<PlacedItem> others) {
+    if (type.onTop) {
+      final spot = _spotOnTop(room, id, type, others);
+      if (spot != null) return spot;
+    }
     PlacedItem? best;
     var bestCost = double.infinity;
     void consider(PlacedItem candidate, double cost) {
@@ -164,8 +240,7 @@ class PlacementRules {
     }
 
     for (final e in room.outline.edges) {
-      // Turn the back (+y at rest) towards the wall behind this edge.
-      final turns = e.vertical ? (e.inward > 0 ? 1 : 3) : (e.inward > 0 ? 2 : 0);
+      final turns = _backTo(e);
       final at = e.at + e.inward * type.d / 2;
       final length = e.to - e.from;
       if (length < type.w - kEps) continue;
@@ -186,6 +261,33 @@ class PlacementRules {
     return best;
   }
 
+  /// A free place on a counter or table in the room, facing the same way.
+  PlacedItem? _spotOnTop(Room room, String id, FurnitureType type, List<PlacedItem> others) {
+    final surfaces = [
+      for (final o in others)
+        if (o.type.isSurface && o.type.top <= 130 && roomOf(o) == room) o,
+    ]..sort((a, b) => b.type.w.compareTo(a.type.w));
+    for (final s in surfaces) {
+      for (final at in const [0.0, -0.25, 0.25, -0.5, 0.5]) {
+        final room = s.type.w - type.w, back = (s.type.d - type.d) / 2;
+        if (room < 0 || back < 0) break;
+        final offset = RectCm.centered(room * at, back * 0.6, 0, 0).rotated(s.quarterTurns);
+        final item = rest(
+          PlacedItem(
+            id: id,
+            type: type,
+            x: s.x + offset.cx,
+            y: s.y + offset.cy,
+            quarterTurns: s.quarterTurns,
+          ),
+          others,
+        );
+        if (item.type.z > 0 && check(item, others) == null) return item;
+      }
+    }
+    return null;
+  }
+
   /// Lower is better: windows stay clear of tall pieces, curtains go to them,
   /// beds and seating sit mid-wall, storage goes to the corners.
   double _wallCost(PlacedItem item, Edge e, Room room) {
@@ -194,7 +296,16 @@ class PlacementRules {
     final offCentre = ((from + to) / 2 - (e.from + e.to) / 2).abs();
     final toCorner = [from - e.from, e.to - to].reduce((a, b) => a < b ? a : b);
     final curtain = item.type.shape == 'curtain';
-    var cost = const {'bed', 'sofa', 'tv_unit', 'gilded_seat', 'air_conditioner'}.contains(item.type.shape)
+    var cost =
+        const {
+          'bed',
+          'sofa',
+          'tv_unit',
+          'media_unit',
+          'tv',
+          'gilded_seat',
+          'air_conditioner',
+        }.contains(item.type.shape)
         ? offCentre
         : toCorner;
     var atWindow = false;

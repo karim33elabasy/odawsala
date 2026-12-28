@@ -18,11 +18,14 @@ namespace OdaWSala
         readonly List<Piece> _cuttable = new List<Piece>();
         readonly Dictionary<string, Material> _paint = new Dictionary<string, Material>();
         readonly List<Mesh> _floors = new List<Mesh>();
+        readonly Dictionary<string, List<MeshRenderer>> _ground = new Dictionary<string, List<MeshRenderer>>();
+        readonly Dictionary<string, DoorView> _doors = new Dictionary<string, DoorView>();
         Material _wall;
         GameObject _ceiling, _doorZones;
         Mesh _cube;
 
         public Bounds Bounds { get; private set; }
+        public ICollection<DoorView> Doors => _doors.Values;
 
         public static Vector3 ToWorld(float x, float y, float z) => new Vector3(x / 100, z / 100, y / 100);
 
@@ -34,6 +37,8 @@ namespace OdaWSala
             _paint.Clear();
             foreach (var m in _floors) Destroy(m);
             _floors.Clear();
+            _ground.Clear();
+            _doors.Clear();
             if (_wall == null) _wall = Materials.New();
             if (_cube == null) _cube = PartMesh.Create("box", 1, 1, 1, 0);
 
@@ -92,9 +97,10 @@ namespace OdaWSala
 
         void Floor(BoxData b)
         {
-            bool small = b.room.StartsWith("bathroom") || b.room.StartsWith("kitchen") || b.room.StartsWith("utility");
-            string finish = b.room.StartsWith("bedroom") ? "wood" : b.room.StartsWith("shaft") ? "main" : small ? "smallTile" : "tile";
-            var go = Box(b, Materials.Get(FloorColor(b.room), finish), transform, true);
+            // Flutter says what it is made of in a "floor" message.
+            var go = Box(b, Materials.Get("#DDD2BF", "tile"), transform, true);
+            if (!_ground.TryGetValue(b.room, out var sheets)) _ground[b.room] = sheets = new List<MeshRenderer>();
+            sheets.Add(go.GetComponent<MeshRenderer>());
 
             // One flat sheet over the slab, with the pattern running on between rectangles.
             var size = new Vector2(b.w, b.d) / 100;
@@ -114,18 +120,20 @@ namespace OdaWSala
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
-        static string FloorColor(string room)
+        public void Lay(RoomColor[] rooms)
         {
-            if (room.StartsWith("bedroom")) return "#C79F72";
-            if (room.StartsWith("kitchen") || room.StartsWith("bathroom") || room.StartsWith("utility")) return "#CBD3D2";
-            if (room.StartsWith("shaft")) return "#7C8381";
-            return "#DDD2BF";
+            foreach (var r in rooms)
+                if (_ground.TryGetValue(r.room, out var sheets))
+                    foreach (var sheet in sheets) sheet.sharedMaterial = Materials.Get(r.color, r.finish);
         }
 
-        /// <summary>
-        /// Frames and glass. Doors get a frame but no leaf, because the plan
-        /// does not say which way they swing.
-        /// </summary>
+        public void SetDoors(DoorState[] doors)
+        {
+            foreach (var d in doors)
+                if (_doors.TryGetValue(d.id, out var view)) view.Set(d);
+        }
+
+        /// <summary>Frames, windows and the fixed half of sliding doors; leaves are DoorViews.</summary>
         void Fill(BoxData o)
         {
             const float t = 5;
@@ -141,35 +149,31 @@ namespace OdaWSala
             Bar(o, -(length - t) / 2, t, 0, o.h, thick, color, finish);
             Bar(o, (length - t) / 2, t, 0, o.h, thick, color, finish);
             Bar(o, 0, length, o.h - t, t, thick, color, finish);
-            if (!glazed) return;
-            if (o.sliding)
+            if (o.kind != "window")
             {
-                Slide(o, length, color, finish);
+                if (o.sliding) FixedLeaf(o, length, color, finish);
+                var door = new GameObject("Door").AddComponent<DoorView>();
+                door.transform.SetParent(transform, false);
+                door.Build(o, _cube);
+                _doors[o.id] = door;
                 return;
             }
-            Bar(o, 0, length, 0, o.kind == "window" ? t : 2, thick, color, finish);
+            Bar(o, 0, length, 0, t, thick, color, finish);
             Bar(o, 0, t, 0, o.h, 6, color, finish);
             Bar(o, 0, length - 2 * t, t, o.h - 2 * t, 1, "#CFE6EE", "glass");
         }
 
-        /// <summary>
-        /// Two sliding leaves on parallel tracks. The far one is shown slid open
-        /// behind the other, so half the doorway can be walked through.
-        /// </summary>
-        void Slide(BoxData o, float length, string color, string finish)
+        /// <summary>The track of a sliding door and the half that stays put.</summary>
+        void FixedLeaf(BoxData o, float length, string color, string finish)
         {
-            const float t = 5;
+            const float t = 5, bottom = 2, track = -2.2f;
             Bar(o, 0, length, 0, 2, (o.alongY ? o.w : o.d) + 2, color, finish);
-            float leaf = length / 2, bottom = 2, height = o.h - t - bottom;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float along = -leaf / 2 + (side > 0 ? 8 : 2), track = side * 2.2f;
-                foreach (int end in new[] { -1, 1 })
-                    Bar(o, along + end * (leaf - t) / 2, t, bottom, height, 3.5f, color, finish, track);
-                foreach (float z in new[] { bottom, bottom + height - t })
-                    Bar(o, along, leaf, z, t, 3.5f, color, finish, track);
-                Bar(o, along, leaf - 2 * t, bottom + t, height - 2 * t, 1, "#CFE6EE", "glass", track);
-            }
+            float leaf = length / 2, along = -leaf / 2, height = o.h - t - bottom;
+            foreach (int end in new[] { -1, 1 })
+                Bar(o, along + end * (leaf - t) / 2, t, bottom, height, 3.5f, color, finish, track);
+            foreach (float z in new[] { bottom, bottom + height - t })
+                Bar(o, along, leaf, z, t, 3.5f, color, finish, track);
+            Bar(o, along, leaf - 2 * t, bottom + t, height - 2 * t, 1, "#CFE6EE", "glass", track);
         }
 
         void Bar(BoxData o, float along, float length, float z, float h, float thick, string color, string finish,
@@ -184,9 +188,7 @@ namespace OdaWSala
                 d = o.alongY ? length : thick,
                 h = h,
             };
-            // Glass blocks walking except in a balcony door that has no open leaf.
-            bool solid = finish == "glass" && (o.kind != "balconyDoor" || o.sliding);
-            var go = Box(b, Materials.Get(color, finish), transform, solid);
+            var go = Box(b, Materials.Get(color, finish), transform, finish == "glass");
             _cuttable.Add(new Piece { Data = b, Transform = go.transform });
         }
 
@@ -201,7 +203,7 @@ namespace OdaWSala
             return go;
         }
 
-        static void Place(Transform t, BoxData b, float height)
+        internal static void Place(Transform t, BoxData b, float height)
         {
             t.localPosition = ToWorld(b.x, b.y, b.z + height / 2);
             t.localScale = new Vector3(b.w, height, b.d) / 100;
@@ -223,6 +225,7 @@ namespace OdaWSala
                 p.Transform.gameObject.SetActive(height > 0);
                 if (height > 0) Place(p.Transform, p.Data, height);
             }
+            foreach (var door in _doors.Values) door.SetCut(cut ? CutHeight : float.MaxValue);
             if (_ceiling != null) _ceiling.SetActive(!cut);
             if (_wall != null) Materials.SetColor(_wall, cut ? "#5B6462" : "#EDEAE3");
         }

@@ -63,6 +63,6 @@ cd app && flutter analyze && flutter test
 ## إضافة محتوى
 
 - **شكل شقة:** ملف `apartment-plan/1.0` في `app/assets/plans/` وسطر في `index.json`. مفيش كود.
-- **قطعة عفش:** سطر في `app/assets/catalog/catalog.json`. لو الشكل نفسه جديد، دالة في `app/lib/src/core/shapes.dart`.
+- **قطعة عفش:** سطر في `app/assets/catalog/catalog.json`. لو الشكل نفسه جديد، تصميماته في `app/lib/src/core/designs.dart`.
 
 التصميم الداخلي في [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

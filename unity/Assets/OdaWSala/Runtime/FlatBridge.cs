@@ -46,6 +46,9 @@ namespace OdaWSala
             _camera.transform.SetParent(transform, false);
             _camera.SelectedId = () => _selected;
             _camera.Tapped = id => Send(new Reply { type = "tap", id = id });
+            _camera.Doors = () => _flat.Doors;
+            _camera.DoorTapped = id => Send(new Reply { type = "door", id = id });
+            _camera.NearDoor = id => Send(new Reply { type = "near", id = id });
             _camera.ItemDragged = (id, p) => Send(new Reply { type = "drag", id = id, x = p.x * 100, y = p.z * 100 });
             _camera.ItemPicked = () => _flat.ShowDoorZones(true);
             _camera.ItemDropped = () =>
@@ -99,6 +102,12 @@ namespace OdaWSala
                     break;
                 case "paint":
                     _flat.Paint(m.rooms);
+                    break;
+                case "floor":
+                    _flat.Lay(m.rooms);
+                    break;
+                case "doors":
+                    _flat.SetDoors(m.doors);
                     break;
                 case "camera":
                     bool walking = m.mode == "walk";

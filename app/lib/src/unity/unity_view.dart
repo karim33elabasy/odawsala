@@ -67,7 +67,7 @@ class _Apartment3DState extends State<Apartment3D> {
           ),
         ),
         if (_mode == CameraMode.walk)
-          Positioned(left: 20, bottom: 20, child: _Joystick(onChanged: link.walk)),
+          Positioned(left: 20, bottom: 76, child: _Joystick(onChanged: link.walk)),
       ],
     );
   }

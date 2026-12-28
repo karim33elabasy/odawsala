@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 import '../core/design.dart';
-import '../core/scene_builder.dart';
 import '../core/catalog.dart';
+import '../core/floors.dart';
+import '../core/scene_builder.dart';
 import '../editor/editor_controller.dart';
 
 enum CameraMode { orbit, walk }
@@ -10,8 +11,9 @@ enum CameraMode { orbit, walk }
 /// Mirrors the editor into Unity and feeds touches back.
 ///
 /// Protocol (JSON strings, see docs/ARCHITECTURE.md):
-///   Flutter -> Unity: ping, load, put, move, remove, select, paint, camera, walk
-///   Unity -> Flutter: ready, tap, drag, drop
+///   Flutter -> Unity: ping, load, put, move, remove, select, paint, floor,
+///     doors, camera, walk
+///   Unity -> Flutter: ready, tap, drag, drop, door, near
 class UnityLink {
   UnityLink(this.controller, this._send) {
     controller.addListener(_sync);
@@ -26,6 +28,8 @@ class UnityLink {
   CameraMode _mode = CameraMode.orbit;
   final Map<String, (PlacedItem, bool)> _sent = {};
   Map<String, int> _sentPaint = {};
+  final Map<String, Floor> _sentFloors = {};
+  final Map<String, (bool, bool, bool)> _sentDoors = {};
   String? _sentSelection;
 
   void dispose() => controller.removeListener(_sync);
@@ -44,6 +48,21 @@ class UnityLink {
         controller.dragTo(m['id'] as String, (m['x'] as num).toDouble(), (m['y'] as num).toDouble());
       case 'drop':
         controller.endDrag();
+      case 'door':
+        controller
+          ..selectDoor(m['id'] as String)
+          ..toggleDoor(m['id'] as String);
+      case 'near':
+        _near(m['id'] as String? ?? '');
+    }
+  }
+
+  /// The door the walker stands at shows its button; walking away hides it.
+  void _near(String id) {
+    if (id.isNotEmpty) {
+      if (controller.selected == null || !controller.inspecting) controller.selectDoor(id);
+    } else {
+      controller.selectDoor(null);
     }
   }
 
@@ -60,6 +79,8 @@ class UnityLink {
   void _loadAll() {
     _sent.clear();
     _sentPaint = {};
+    _sentFloors.clear();
+    _sentDoors.clear();
     _sentSelection = null;
     _ready = true;
     _post({'type': 'load', 'scene': ApartmentScene.build(controller.plan).toJson()});
@@ -77,6 +98,28 @@ class UnityLink {
     if (repainted.isNotEmpty) _post({'type': 'paint', 'rooms': repainted});
     _sentPaint = paint;
 
+    final design = controller.design, plan = controller.plan;
+    final laid = [
+      for (final (id, floor) in [
+        for (final r in plan.rooms) (r.id, design.floorOf(r)),
+        // Doorways take the floor of the first room, the one you enter by.
+        (ApartmentScene.thresholdId, design.floorOf(plan.rooms.first)),
+      ])
+        if (_sentFloors[id] != floor)
+          {'room': id, 'color': toHex((_sentFloors[id] = floor).color), 'finish': floor.kind.name},
+    ];
+    if (laid.isNotEmpty) _post({'type': 'floor', 'rooms': laid});
+
+    final turned = <Map<String, dynamic>>[];
+    for (final door in controller.doors) {
+      final swing = controller.swingOf(door), open = controller.isOpen(door.id);
+      final now = (open, swing.hingeAtEnd, swing.positiveSide);
+      if (_sentDoors[door.id] == now) continue;
+      _sentDoors[door.id] = now;
+      turned.add({'id': door.id, 'open': open, 'end': swing.hingeAtEnd, 'positive': swing.positiveSide});
+    }
+    if (turned.isNotEmpty) _post({'type': 'doors', 'doors': turned});
+
     final items = controller.items;
     final ids = {for (final i in items) i.id};
     for (final gone in _sent.keys.where((id) => !ids.contains(id)).toList()) {
@@ -88,10 +131,7 @@ class UnityLink {
       final ok = !(controller.dragging && item.id == controller.selectedId && issue != null);
       final before = _sent[item.id];
       if (before != null && identical(before.$1, item) && before.$2 == ok) continue;
-      final sameLook =
-          before != null &&
-          before.$1.type.id == item.type.id &&
-          before.$1.effectiveColor == item.effectiveColor;
+      final sameLook = before != null && before.$1.looksLike(item);
       _post(sameLook ? _pose('move', item, ok) : {..._pose('put', item, ok), ...look(item)});
       _sent[item.id] = (item, ok);
     }
@@ -124,8 +164,8 @@ class UnityLink {
           'd': p.d,
           'h': p.h,
           'bevel': p.bevel,
-          'finish': p.finish.name,
-          'color': toHex(p.argb(i.effectiveColor)),
+          'finish': i.finishOf(p).name,
+          'color': toHex(i.colorOf(p)),
         },
     ],
   };

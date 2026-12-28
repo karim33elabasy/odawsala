@@ -43,10 +43,13 @@ JSON strings to `FlatBridge.Receive`:
 | `move` | `id x y z turns ok` | `ok: false` tints it red |
 | `remove`, `select` | `id` | |
 | `paint` | `rooms: [{room, color}]` | |
+| `floor` | `rooms: [{room, color, finish}]` | `finish` is a `FloorKind`; `threshold` is the floor under doors |
+| `doors` | `doors: [{id, open, end, positive}]` | `end`: hinged at the higher end; `positive`: opens towards higher coordinates |
 | `camera` | `mode: orbit \| walk` | orbit cuts the walls at 120 cm |
 | `walk` | `x y` | joystick, -1..1 |
 
-From Unity: `ready`, `tap {id}`, `drag {id, x, y}`, `drop`. During a drag Unity never
+From Unity: `ready`, `tap {id}`, `drag {id, x, y}`, `drop`, `door {id}` (a door was tapped),
+`near {id}` (the door the walker stands at, empty when none). During a drag Unity never
 moves the piece itself (it only shows the door areas): it shows the snapped position Flutter sends back.
 
 ## Builds without Unity
@@ -57,9 +60,10 @@ moves the piece itself (it only shows the door areas): it shows the snapped posi
 
 ## Assumptions made where the plan has no data
 
-- **Door swing:** unknown. Doors are drawn without a leaf, and a square of the door's
-  width counts as its area on both sides; passages count 60 cm. Furniture may stand there:
-  the area only turns red while a piece is dragged. New pieces are put elsewhere if possible.
+- **Door swing:** unknown. Each door gets an assumed one (into the room, against the
+  nearer side wall; `DoorSwing.assumed`) which the user can flip; the choice is saved with
+  the design. A square of the door's width on both sides turns red while a piece is
+  dragged, but furniture is allowed there. New pieces are put elsewhere if possible.
 - **Balcony door:** sliding, as confirmed by the project owner, so it has no such area.
 - **Corridor:** at least 60 cm must stay free beside anything placed in it.
 - **Furniture sizes:** typical market sizes, not specific products.
@@ -76,3 +80,12 @@ moves the piece itself (it only shows the door areas): it shows the snapped posi
 `unity/Assets/Settings`, the two URP assets beside it and `unity/ProjectSettings` started
 from the example project of flutter_embed_unity (MIT, © 2023 James Allen). Cairo is under
 the OFL, see `app/assets/fonts/OFL.txt`.
+
+## Pieces and designs
+
+A catalogue entry names a shape; `core/designs.dart` lists the designs of each shape, the
+first being the default. A design is a function of width, depth and height, so resizing
+rebuilds the piece rather than stretching it; `buildParts` stretches only at sizes the
+design was not drawn for. A saved item keeps just what differs from the catalogue: size,
+design, material and colours. Pieces marked `on_top` stand on any surface under them and
+move with it.

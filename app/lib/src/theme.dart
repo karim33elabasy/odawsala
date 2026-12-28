@@ -78,3 +78,19 @@ const List<(String, int)> furniturePalette = [
   ('أزرق', 0xFF3E5F8A),
   ('موف', 0xFF8472A0),
 ];
+
+const List<(String, int)> floorPalette = [
+  ('كريمي', 0xFFEDE3D1),
+  ('بيج', 0xFFDDD2BF),
+  ('أبيض', 0xFFF1EFEA),
+  ('رمادي فاتح', 0xFFCBD0CF),
+  ('رمادي', 0xFF9A9D9C),
+  ('فحمي', 0xFF55585A),
+  ('أرو فاتح', 0xFFD9BC93),
+  ('أرو', 0xFFC79F72),
+  ('جوز', 0xFF8E6340),
+  ('ونجي', 0xFF5B3F2C),
+  ('طوبي', 0xFFB4694C),
+  ('زيتي', 0xFF8B9273),
+  ('أزرق', 0xFF6F8DA3),
+];

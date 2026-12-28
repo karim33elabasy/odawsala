@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:oda_w_sala/src/core/design.dart';
+import 'package:oda_w_sala/src/core/floors.dart';
 import 'package:oda_w_sala/src/editor/editor_controller.dart';
 import 'package:oda_w_sala/src/unity/unity_link.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +32,7 @@ void main() {
     expect(types(), ['ping']);
     sent.clear();
     link.onMessage('{"type":"ready"}');
-    expect(types(), ['load', 'paint', 'put', 'select', 'camera']);
+    expect(types(), ['load', 'paint', 'floor', 'doors', 'put', 'select', 'camera']);
     expect(sent.first['scene']['solids'], isNotEmpty);
   });
 
@@ -63,6 +64,26 @@ void main() {
     sent.clear();
     c.removeSelected();
     expect(types(), ['remove', 'select']);
+  });
+
+  test('doors and floors follow, and standing at a door offers it', () {
+    link.onMessage('{"type":"ready"}');
+    sent.clear();
+    link.onMessage('{"type":"near","id":"D05"}');
+    expect(c.selectedDoor?.id, 'D05');
+    expect(c.isOpen('D05'), isFalse);
+    c.toggleDoor('D05');
+    expect(types(), ['doors']);
+    expect(sent.single['doors'], hasLength(1));
+    expect(sent.single['doors'][0]['open'], isTrue);
+    link.onMessage('{"type":"near","id":""}');
+    expect(c.selectedDoor, isNull);
+
+    sent.clear();
+    c.layFloor('kitchen', const Floor(FloorKind.checker, 0xFFFFFFFF));
+    expect(sent.single['rooms'], [
+      {'room': 'kitchen', 'color': '#FFFFFF', 'finish': 'checker'},
+    ]);
   });
 
   test('stops after dispose', () {

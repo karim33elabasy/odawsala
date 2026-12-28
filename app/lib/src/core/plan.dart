@@ -148,6 +148,15 @@ class ApartmentPlan {
     return null;
   }
 
+  /// The rooms on either side of an opening.
+  List<Room> roomsBeside(Opening o) {
+    final r = o.rect;
+    final sides = runsAlongY(o)
+        ? [(r.x0 - 10, r.cy), (r.x1 + 10, r.cy)]
+        : [(r.cx, r.y0 - 10), (r.cx, r.y1 + 10)];
+    return [for (final (x, y) in sides) ?roomAt(x, y)];
+  }
+
   Room? roomById(String id) {
     for (final r in rooms) {
       if (r.id == id) return r;

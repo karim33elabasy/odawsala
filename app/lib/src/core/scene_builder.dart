@@ -84,7 +84,13 @@ class ApartmentScene {
     ],
     'openings': [
       for (final o in openings)
-        {'kind': o.opening.kind.name, 'alongY': o.alongY, 'sliding': o.opening.sliding, ...o.box.toJson()},
+        {
+          'id': o.opening.id,
+          'kind': o.opening.kind.name,
+          'alongY': o.alongY,
+          'sliding': o.opening.sliding,
+          ...o.box.toJson(),
+        },
     ],
     'doorZones': [for (final c in plan.doorClearances) Box3(c.rect, 0, 1).toJson()],
   };

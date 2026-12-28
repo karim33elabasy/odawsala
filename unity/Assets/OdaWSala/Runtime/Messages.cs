@@ -11,6 +11,7 @@ namespace OdaWSala
         public string type;
         public SceneData scene;
         public RoomColor[] rooms;
+        public DoorState[] doors;
         public string id;
         public float x, y, z;
         public int turns;
@@ -37,7 +38,7 @@ namespace OdaWSala
     [Serializable]
     public class BoxData
     {
-        public string room, kind;
+        public string id, room, kind;
         public bool alongY, sliding;
         public float x, y, z, w, d, h;
     }
@@ -45,7 +46,17 @@ namespace OdaWSala
     [Serializable]
     public class RoomColor
     {
-        public string room, color;
+        public string room, color, finish;
+    }
+
+    [Serializable]
+    public class DoorState
+    {
+        public string id;
+        public bool open;
+
+        /// <summary>Hinged at the higher end of the wall; opens towards higher coordinates.</summary>
+        public bool end, positive;
     }
 
     [Serializable]

@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/catalog.dart';
 import '../core/design.dart';
 import '../core/geometry.dart';
 import '../core/plan.dart';
 import '../core/scene_builder.dart';
 import '../theme.dart';
 import 'editor_controller.dart';
+import 'floor_painter.dart';
 import 'furniture_painter.dart';
 
 /// The 2D editor. One finger on a piece moves it, elsewhere it pans; two
@@ -54,6 +56,11 @@ class _PlanCanvasState extends State<PlanCanvas> {
     return hit(0) ?? hit(slack);
   }
 
+  Opening? _doorAt(Offset plan, double cmPerPixel) {
+    final slack = math.max(6.0, 14 * cmPerPixel);
+    return _c.doors.where((d) => d.rect.inflate(slack).contains(plan.dx, plan.dy)).firstOrNull;
+  }
+
   void _zoomBy(double factor, Offset focal, Size size) {
     final next = (_zoom * factor).clamp(0.8, 6.0);
     final k = next / _zoom;
@@ -79,6 +86,8 @@ class _PlanCanvasState extends State<PlanCanvas> {
             final p = view.toPlan(d.localPosition);
             final item = _itemAt(p, 1 / view.scale);
             if (item != null) return _c.selectItem(item.id);
+            final door = _doorAt(p, 1 / view.scale);
+            if (door != null) return _c.selectDoor(door.id);
             final room = _c.plan.roomAt(p.dx, p.dy);
             _c.selectRoom(room != null && room.furnishable ? room.id : null);
           },
@@ -115,10 +124,19 @@ class _PlanCanvasState extends State<PlanCanvas> {
             if (_dragId != null) _c.endDrag();
             _dragId = null;
           },
-          child: ListenableBuilder(
-            listenable: _c,
-            builder: (context, _) =>
-                CustomPaint(size: size, painter: _PlanPainter(_scene, view, _c, Directionality.of(context))),
+          child: DragTarget<FurnitureType>(
+            onAcceptWithDetails: (d) {
+              final local = (context.findRenderObject()! as RenderBox).globalToLocal(d.offset);
+              final p = view.toPlan(local);
+              _c.addAt(d.data, p.dx, p.dy);
+            },
+            builder: (context, _, _) => ListenableBuilder(
+              listenable: _c,
+              builder: (context, _) => CustomPaint(
+                size: size,
+                painter: _PlanPainter(_scene, view, _c, Directionality.of(context)),
+              ),
+            ),
           ),
         ),
       );
@@ -173,8 +191,10 @@ class _PlanPainter extends CustomPainter {
 
     for (final f in scene.floors) {
       final room = plan.roomById(f.roomId);
-      final color = room == null ? const Color(0xFFF3ECDF) : _floor(room.type);
-      canvas.drawRect(_r(f.box.rect.inflate(0.3)), Paint()..color = color);
+      final area = _r(f.box.rect.inflate(0.3));
+      room == null
+          ? canvas.drawRect(area, Paint()..color = const Color(0xFFF3ECDF))
+          : paintFloor(canvas, area, c.design.floorOf(room));
     }
     final active = c.selectedRoomId;
     if (active != null) {
@@ -219,7 +239,9 @@ class _PlanPainter extends CustomPainter {
               ? canvas.drawLine(Offset(r.cx + s * r.w / 5, a), Offset(r.cx + s * r.w / 5, b), line)
               : canvas.drawLine(Offset(a, r.cy + s * r.d / 5), Offset(b, r.cy + s * r.d / 5), line);
         }
-      } else if (o.opening.kind != OpeningKind.passage && o.opening.kind != OpeningKind.door) {
+      } else if (o.opening.kind == OpeningKind.door) {
+        _door(canvas, o, line);
+      } else if (o.opening.kind != OpeningKind.passage) {
         o.alongY
             ? canvas.drawLine(Offset(r.cx, r.y0), Offset(r.cx, r.y1), line)
             : canvas.drawLine(Offset(r.x0, r.cy), Offset(r.x1, r.cy), line);
@@ -237,7 +259,7 @@ class _PlanPainter extends CustomPainter {
       }
     }
 
-    final items = c.items..sort((a, b) => a.type.top.compareTo(b.type.top));
+    final items = [...c.items]..sort((a, b) => a.type.top.compareTo(b.type.top));
     final issue = c.dragIssue;
     for (final i in items) {
       final hung = i.type.z >= 140;
@@ -248,7 +270,7 @@ class _PlanPainter extends CustomPainter {
       if (hung) {
         canvas.saveLayer(null, Paint()..color = const Color(0x99000000));
       }
-      paintFurniture(canvas, i.type, i.effectiveColor);
+      paintFurniture(canvas, i);
       if (hung) canvas.restore();
       canvas.restore();
       if (i.id == c.selectedId) {
@@ -274,6 +296,35 @@ class _PlanPainter extends CustomPainter {
     }
     final selected = c.selected;
     if (selected != null) _sizes(canvas, selected);
+  }
+
+  /// The leaf standing open with the arc it sweeps, as on a drawing.
+  void _door(Canvas canvas, OpeningBox o, Paint line) {
+    final l = c.swingOf(o.opening).leaf(o.box.rect, o.alongY);
+    final hinge = Offset(l.x, l.y), open = Offset(l.openX, l.openY), closed = Offset(l.closedX, l.closedY);
+    final chosen = c.selectedDoor?.id == o.opening.id;
+    if (chosen) {
+      canvas.drawRect(_r(o.box.rect.inflate(3)), Paint()..color = AppColors.accent.withValues(alpha: 0.5));
+    }
+    final leaf = Paint()
+      ..color = chosen ? AppColors.accent : const Color(0xFF7A5233)
+      ..strokeWidth = 4;
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = const Color(0x667A5233)
+      ..strokeWidth = 1;
+    canvas
+      ..drawPath(
+        Path()
+          ..moveTo(open.dx, open.dy)
+          ..arcToPoint(
+            closed,
+            radius: Radius.circular((open - hinge).distance),
+            clockwise: (open - hinge).dx * (closed - hinge).dy - (open - hinge).dy * (closed - hinge).dx > 0,
+          ),
+        arc,
+      )
+      ..drawLine(hinge, c.isOpen(o.opening.id) ? open : closed, leaf);
   }
 
   void _label(Canvas canvas, Room room) {

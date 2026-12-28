@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace OdaWSala
@@ -12,13 +13,16 @@ namespace OdaWSala
     {
         enum Gesture { None, Pending, Look, MoveItem, Pinch }
 
-        const float EyeHeight = 1.6f, WalkSpeed = 1.7f;
+        const float EyeHeight = 1.6f, WalkSpeed = 1.7f, DoorReach = 1.6f;
 
         public Action<string> Tapped;
         public Action<string, Vector3> ItemDragged;
         public Action ItemPicked;
         public Action ItemDropped;
+        public Action<string> DoorTapped;
+        public Action<string> NearDoor;
         public Func<string> SelectedId;
+        public Func<ICollection<DoorView>> Doors;
 
         Camera _camera;
         CharacterController _body;
@@ -32,6 +36,8 @@ namespace OdaWSala
         Gesture _gesture;
         Vector2 _start, _last;
         FurnitureView _pressed;
+        DoorView _pressedDoor;
+        string _near = "";
         Plane _dragPlane;
         Vector3 _grab;
         float _pinch;
@@ -77,6 +83,7 @@ namespace OdaWSala
             _stick = Vector2.zero;
             _body.enabled = walking;
             _camera.fieldOfView = walking ? 68 : 42;
+            if (!walking) SetNear("");
         }
 
         public void SetStick(float right, float forward) => _stick = new Vector2(right, forward);
@@ -93,6 +100,7 @@ namespace OdaWSala
             var t = _camera.transform;
             if (_walking)
             {
+                SetNear(DoorAhead());
                 var turn = Quaternion.Euler(0, _walkYaw, 0);
                 _body.SimpleMove(turn * new Vector3(_stick.x, 0, _stick.y) * WalkSpeed);
                 t.SetPositionAndRotation(
@@ -106,6 +114,33 @@ namespace OdaWSala
                 float fit = Mathf.Clamp(1 / Mathf.Max(_camera.aspect, 0.01f), 1, 2);
                 t.SetPositionAndRotation(_target - look * Vector3.forward * (_distance * fit), look);
             }
+        }
+
+        /// <summary>The door within reach that is closest, favouring the one looked at.</summary>
+        string DoorAhead()
+        {
+            string id = "";
+            float best = float.MaxValue;
+            var ahead = Quaternion.Euler(0, _walkYaw, 0) * Vector3.forward;
+            foreach (var door in Doors())
+            {
+                var way = door.Doorway - _body.transform.position;
+                way.y = 0;
+                // A little further before letting go, so the button does not flicker.
+                if (way.magnitude > (door.Id == _near ? DoorReach + 0.2f : DoorReach)) continue;
+                float score = way.magnitude - 0.8f * Vector3.Dot(way.normalized, ahead);
+                if (score >= best) continue;
+                best = score;
+                id = door.Id;
+            }
+            return id;
+        }
+
+        void SetNear(string id)
+        {
+            if (id == _near) return;
+            _near = id;
+            NearDoor(id);
         }
 
         void ReadInput()
@@ -176,9 +211,11 @@ namespace OdaWSala
             _start = _last = at;
             _gesture = Gesture.Pending;
             _pressed = null;
+            _pressedDoor = null;
             if (!Physics.Raycast(_camera.ScreenPointToRay(at), out var hit, 100, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Collide)) return;
             _pressed = hit.collider.GetComponent<FurnitureView>();
+            _pressedDoor = hit.collider.GetComponentInParent<DoorView>();
             if (_pressed == null) return;
             _dragPlane = new Plane(Vector3.up, hit.point);
             _grab = hit.point - _pressed.transform.position;
@@ -217,7 +254,8 @@ namespace OdaWSala
 
         void Release()
         {
-            if (_gesture == Gesture.Pending) Tapped(_pressed == null ? "" : _pressed.Id);
+            if (_gesture == Gesture.Pending && _pressedDoor != null) DoorTapped(_pressedDoor.Id);
+            else if (_gesture == Gesture.Pending) Tapped(_pressed == null ? "" : _pressed.Id);
             CancelGesture();
         }
 

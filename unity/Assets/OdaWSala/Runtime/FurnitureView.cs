@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace OdaWSala
 {
@@ -21,6 +23,7 @@ namespace OdaWSala
             Clear();
             var groups = new Dictionary<Material, List<CombineInstance>>();
             var size = new Bounds();
+            var solids = new List<Bounds>();
             for (int i = 0; i < m.parts.Length; i++)
             {
                 var p = m.parts[i];
@@ -36,16 +39,25 @@ namespace OdaWSala
                     mesh = PartMesh.Create(p.kind, extent.x, extent.y, extent.z, p.bevel / 100),
                     transform = Matrix4x4.Translate(centre),
                 });
+                solids.Add(new Bounds(centre, extent));
+            }
 
+            // Handles, slats and the like lie within or on bigger parts and need no collider.
+            var kept = new List<Bounds>();
+            foreach (var solid in solids.OrderByDescending(b => b.size.x * b.size.y * b.size.z))
+            {
+                if (kept.Any(k => Covers(k, solid))) continue;
+                kept.Add(solid);
                 var box = gameObject.AddComponent<BoxCollider>();
-                box.center = centre;
-                box.size = extent;
+                box.center = solid.center;
+                box.size = solid.size;
                 box.isTrigger = m.rug; // Rugs can be picked but not bumped into.
             }
 
             foreach (var group in groups)
             {
-                var mesh = new Mesh();
+                bool large = group.Value.Sum(c => c.mesh.vertexCount) > ushort.MaxValue;
+                var mesh = new Mesh { indexFormat = large ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.CombineMeshes(group.Value.ToArray());
                 foreach (var c in group.Value) Destroy(c.mesh);
                 _meshes.Add(mesh);
@@ -59,6 +71,12 @@ namespace OdaWSala
             marker.transform.localPosition = new Vector3(size.center.x, size.min.y + 0.004f, size.center.z);
             _marker = marker.gameObject;
             _marker.SetActive(false);
+        }
+
+        static bool Covers(Bounds big, Bounds small)
+        {
+            big.Expand(0.06f);
+            return big.Contains(small.min) && big.Contains(small.max);
         }
 
         MeshRenderer Child(string label, Mesh mesh, Material material)

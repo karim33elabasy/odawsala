@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/catalog.dart';
+import '../core/floors.dart';
 import '../theme.dart';
+import 'color_picker.dart';
 import 'editor_controller.dart';
+import 'floor_painter.dart';
 import 'furniture_painter.dart';
+import 'inspector.dart';
 
-/// Furniture and wall colours, shown below the plan on phones and beside it on
-/// tablets.
+/// Furniture, walls and floors, or the properties of the selected piece. Below
+/// the plan on phones and beside it on tablets.
 class EditorPanel extends StatelessWidget {
   const EditorPanel({super.key, required this.controller, required this.wide});
 
@@ -16,27 +20,45 @@ class EditorPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.card,
-    child: DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          const TabBar(
-            labelStyle: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700),
-            tabs: [
-              Tab(text: 'العفش', height: 42),
-              Tab(text: 'ألوان الحيطان', height: 42),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                _FurnitureTab(controller: controller, wide: wide),
-                _WallsTab(controller: controller),
+    child: ListenableBuilder(
+      listenable: controller,
+      // The lists stay alive underneath, so closing the properties returns to
+      // the same place in them.
+      builder: (context, lists) {
+        final inspecting = controller.inspecting && controller.selected != null;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Offstage(offstage: inspecting, child: lists),
+            ),
+            if (inspecting) Positioned.fill(child: Inspector(controller: controller)),
+          ],
+        );
+      },
+      child: DefaultTabController(
+        length: 3,
+        child: Column(
+          children: [
+            const TabBar(
+              labelStyle: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700),
+              tabs: [
+                Tab(text: 'العفش', height: 40),
+                Tab(text: 'الحيطان', height: 40),
+                Tab(text: 'الأرضيات', height: 40),
               ],
             ),
-          ),
-        ],
+            Expanded(
+              child: TabBarView(
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  _FurnitureTab(controller: controller, wide: wide),
+                  _WallsTab(controller: controller),
+                  _FloorsTab(controller: controller),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -53,41 +75,76 @@ class _FurnitureTab extends StatefulWidget {
 }
 
 class _FurnitureTabState extends State<_FurnitureTab> with AutomaticKeepAliveClientMixin {
-  late String _category = widget.controller.catalog.categories.first.id;
+  static const _suggested = 'suggested', _recent = 'recent';
+
+  static const _icons = {
+    _suggested: Icons.auto_awesome_outlined,
+    _recent: Icons.history,
+    'living': Icons.weekend_outlined,
+    'dining': Icons.table_restaurant_outlined,
+    'bedroom': Icons.bed_outlined,
+    'kids': Icons.child_care_outlined,
+    'kitchen': Icons.countertops_outlined,
+    'appliances': Icons.kitchen_outlined,
+    'small': Icons.blender_outlined,
+    'bathroom': Icons.bathtub_outlined,
+    'rugs': Icons.grid_on_outlined,
+    'decor': Icons.light_outlined,
+  };
+
+  final TextEditingController _query = TextEditingController();
+  final FocusNode _focus = FocusNode();
+  String _category = _suggested;
+  bool _searching = false;
+
+  EditorController get _c => widget.controller;
 
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void dispose() {
+    _query.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _search(bool on) => setState(() {
+    _searching = on;
+    _query.clear();
+    if (on) _focus.requestFocus();
+  });
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
-    final catalog = widget.controller.catalog;
-    final types = catalog.inCategory(_category);
-    Widget card(FurnitureType t) => _FurnitureCard(type: t, onTap: () => widget.controller.add(t));
+    return ListenableBuilder(listenable: _c, builder: (context, _) => _content());
+  }
+
+  Widget _content() {
+    final catalog = _c.catalog;
+    final roomId = _c.selectedRoomId;
+    final room = roomId == null ? null : _c.plan.roomById(roomId);
+    final typed = _searching && _query.text.trim().isNotEmpty;
+    final types = typed
+        ? catalog.search(_query.text)
+        : switch (_category) {
+            _suggested => catalog.suggest(room?.type, _c.presentIn(room)),
+            _recent => _c.recent,
+            _ => catalog.inCategory(_category),
+          };
+    final listKey = PageStorageKey('${typed ? 'search' : _category}/${room?.id}');
     return Column(
       children: [
-        SizedBox(
-          height: 48,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            itemCount: catalog.categories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (_, i) {
-              final c = catalog.categories[i];
-              return ChoiceChip(
-                label: Text(c.nameAr),
-                showCheckmark: false,
-                selected: c.id == _category,
-                onSelected: (_) => setState(() => _category = c.id),
-              );
-            },
-          ),
-        ),
+        SizedBox(height: 48, child: _searching ? _searchField() : _categories(room?.nameAr)),
         Expanded(
-          child: widget.wide
+          child: types.isEmpty
+              ? const Center(
+                  child: Text('مفيش حاجة بالاسم ده', style: TextStyle(color: AppColors.muted)),
+                )
+              : widget.wide
               ? GridView.builder(
-                  key: ValueKey(_category),
+                  key: listKey,
                   padding: const EdgeInsets.all(12),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 170,
@@ -96,56 +153,168 @@ class _FurnitureTabState extends State<_FurnitureTab> with AutomaticKeepAliveCli
                     mainAxisSpacing: 8,
                   ),
                   itemCount: types.length,
-                  itemBuilder: (_, i) => card(types[i]),
+                  itemBuilder: (_, i) => _FurnitureCard(type: types[i], controller: _c),
                 )
-              : ListView.separated(
-                  key: ValueKey(_category),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                  itemCount: types.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => SizedBox(width: 128, child: card(types[i])),
+              : LayoutBuilder(
+                  // One row scrolling sideways, or a grid once the panel is pulled up.
+                  builder: (_, box) => GridView.builder(
+                    key: listKey,
+                    scrollDirection: box.maxHeight > 270 ? Axis.vertical : Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    gridDelegate: box.maxHeight > 270
+                        ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 140,
+                            mainAxisExtent: 146,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                          )
+                        : const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 1,
+                            mainAxisExtent: 128,
+                            mainAxisSpacing: 8,
+                          ),
+                    itemCount: types.length,
+                    itemBuilder: (_, i) => _FurnitureCard(type: types[i], controller: _c),
+                  ),
                 ),
+        ),
+      ],
+    );
+  }
+
+  Widget _searchField() => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _query,
+            focusNode: _focus,
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+              hintText: 'دوّر: كنبة، تلاجة، سجاد…',
+              isDense: true,
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        IconButton(icon: const Icon(Icons.close), tooltip: 'اقفل البحث', onPressed: () => _search(false)),
+      ],
+    ),
+  );
+
+  Widget _categories(String? roomName) {
+    final chips = [
+      (_suggested, roomName == null ? 'مقترح ليك' : 'مناسب لـ $roomName'),
+      if (_c.recent.isNotEmpty) (_recent, 'آخر حاجات'),
+      for (final c in _c.catalog.categories) (c.id, c.nameAr),
+    ];
+    return Row(
+      children: [
+        IconButton(icon: const Icon(Icons.search), tooltip: 'دوّر', onPressed: () => _search(true)),
+        Expanded(
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsetsDirectional.only(end: 12, top: 4, bottom: 4),
+            itemCount: chips.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final (id, name) = chips[i];
+              return ChoiceChip(
+                avatar: Icon(_icons[id], size: 18),
+                label: Text(name),
+                showCheckmark: false,
+                selected: id == _category,
+                onSelected: (_) => setState(() => _category = id),
+              );
+            },
+          ),
         ),
       ],
     );
   }
 }
 
+/// Tap to have the piece placed, or hold and drag it to a spot on the plan.
 class _FurnitureCard extends StatelessWidget {
-  const _FurnitureCard({required this.type, required this.onTap});
+  const _FurnitureCard({required this.type, required this.controller});
 
   final FurnitureType type;
-  final VoidCallback onTap;
+  final EditorController controller;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.background,
-    borderRadius: BorderRadius.circular(12),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          children: [
-            Expanded(child: FurnitureThumb(type)),
-            const SizedBox(height: 4),
-            Text(
-              type.nameAr,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w600),
-            ),
-            Text(
-              // Isolated left-to-right, or Arabic layout would swap the two numbers.
-              '\u2066${type.w.round()}×${type.d.round()}\u2069 سم',
-              style: const TextStyle(fontSize: 11.5, height: 1.3, color: AppColors.muted),
-            ),
-          ],
+  Widget build(BuildContext context) => LongPressDraggable<FurnitureType>(
+    data: type,
+    delay: const Duration(milliseconds: 250),
+    dragAnchorStrategy: pointerDragAnchorStrategy,
+    feedback: FractionalTranslation(
+      translation: const Offset(-0.5, -0.8),
+      child: SizedBox(width: 96, height: 84, child: Opacity(opacity: 0.9, child: FurnitureThumb(type))),
+    ),
+    child: Material(
+      color: AppColors.background,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => controller.add(type),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            children: [
+              Expanded(child: FurnitureThumb(type)),
+              const SizedBox(height: 2),
+              Text(
+                type.nameAr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                // Isolated left-to-right, or Arabic layout would swap the two numbers.
+                '\u2066${type.w.round()}×${type.d.round()}\u2069 سم · ${type.designs.length} أشكال',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, height: 1.3, color: AppColors.muted),
+              ),
+            ],
+          ),
         ),
       ),
+    ),
+  );
+}
+
+/// The room being painted or floored; none means the whole flat.
+class _RoomChips extends StatelessWidget {
+  const _RoomChips({required this.controller});
+
+  final EditorController controller;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      children: [
+        for (final (id, name) in [
+          (null, 'الشقة كلها'),
+          for (final r in controller.plan.rooms)
+            if (r.furnishable) (r.id, r.nameAr),
+        ])
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: ChoiceChip(
+              label: Text(name),
+              showCheckmark: false,
+              selected: controller.selectedRoomId == id,
+              onSelected: (_) => controller.selectRoom(id),
+            ),
+          ),
+      ],
     ),
   );
 }
@@ -160,34 +329,9 @@ class _WallsTab extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final selected = controller.selectedRoomId;
-      final rooms = controller.plan.rooms.where((r) => r.furnishable).toList();
       return Column(
         children: [
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              children: [
-                ChoiceChip(
-                  label: const Text('الشقة كلها'),
-                  showCheckmark: false,
-                  selected: selected == null,
-                  onSelected: (_) => controller.selectRoom(null),
-                ),
-                for (final r in rooms)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 6),
-                    child: ChoiceChip(
-                      label: Text(r.nameAr),
-                      showCheckmark: false,
-                      selected: selected == r.id,
-                      onSelected: (_) => controller.selectRoom(r.id),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          _RoomChips(controller: controller),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(12),
@@ -205,51 +349,120 @@ class _WallsTab extends StatelessWidget {
   );
 }
 
-class SwatchGrid extends StatelessWidget {
-  const SwatchGrid({super.key, required this.colors, required this.selected, required this.onPick});
+class _FloorsTab extends StatelessWidget {
+  const _FloorsTab({required this.controller});
 
-  final List<(String, int)> colors;
-  final int? selected;
-  final ValueChanged<int> onPick;
+  final EditorController controller;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final (name, argb) in colors)
-        Semantics(
-          button: true,
-          selected: argb == selected,
-          child: InkWell(
-            onTap: () => onPick(argb),
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 68,
-              child: Column(
-                children: [
-                  Container(
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Color(argb),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: argb == selected ? AppColors.accent : AppColors.line,
-                        width: argb == selected ? 3 : 1,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final roomId = controller.selectedRoomId;
+      final room = roomId == null ? null : controller.plan.roomById(roomId);
+      final rooms = controller.plan.rooms.where((r) => r.furnishable);
+      final floors = {for (final r in rooms) controller.design.floorOf(r)};
+      // For the whole flat only when every room has the same one.
+      final current = room != null
+          ? controller.design.floorOf(room)
+          : (floors.length == 1 ? floors.single : null);
+      return Column(
+        children: [
+          _RoomChips(controller: controller),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final kind in FloorKind.values)
+                      _FloorTile(
+                        kind: kind,
+                        color: current?.kind == kind ? current!.color : kind.color,
+                        chosen: current?.kind == kind,
+                        onTap: () => controller.layFloor(roomId, Floor(kind, kind.color)),
                       ),
-                    ),
+                  ],
+                ),
+                if (current != null) ...[
+                  const Padding(
+                    padding: EdgeInsets.only(top: 14, bottom: 8),
+                    child: Text('لون الأرضية', style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
-                  Text(name, maxLines: 1, style: const TextStyle(fontSize: 11.5)),
+                  SwatchGrid(
+                    colors: floorPalette,
+                    selected: current.color,
+                    onPick: (c) => controller.layFloor(roomId, Floor(current.kind, c)),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
-        ),
-    ],
+        ],
+      );
+    },
   );
 }
 
-/// Actions for the selected piece, floating over the plan or the 3D view.
+class _FloorTile extends StatelessWidget {
+  const _FloorTile({required this.kind, required this.color, required this.chosen, required this.onTap});
+
+  final FloorKind kind;
+  final int color;
+  final bool chosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: chosen,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 96,
+        child: Column(
+          children: [
+            Container(
+              height: 56,
+              width: 96,
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: chosen ? AppColors.accent : AppColors.line, width: chosen ? 3 : 1),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: CustomPaint(painter: _FloorSample(kind, color)),
+              ),
+            ),
+            Text(kind.nameAr, maxLines: 1, style: const TextStyle(fontSize: 11)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _FloorSample extends CustomPainter {
+  const _FloorSample(this.kind, this.color);
+
+  final FloorKind kind;
+  final int color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const cm = 1.9; // Centimetres shown per pixel.
+    canvas.scale(1 / cm);
+    paintFloor(canvas, Offset.zero & size * cm, Floor(kind, color));
+  }
+
+  @override
+  bool shouldRepaint(_FloorSample old) => old.kind != kind || old.color != color;
+}
+
+/// Actions for the selected piece or door, floating over the plan or the 3D view.
 class SelectionBar extends StatelessWidget {
   const SelectionBar({super.key, required this.controller});
 
@@ -257,57 +470,60 @@ class SelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final item = controller.selected;
-    if (item == null || controller.dragging) return const SizedBox.shrink();
-    return Material(
-      color: AppColors.primary,
-      borderRadius: BorderRadius.circular(14),
-      elevation: 3,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                item.type.nameAr,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(width: 6),
-            _action(Icons.rotate_90_degrees_ccw, 'لف', controller.rotateSelected),
-            _action(Icons.palette_outlined, 'اللون', () => _pickColor(context)),
-            _action(Icons.copy_outlined, 'نسخة', controller.duplicateSelected),
-            _action(Icons.delete_outline, 'شيل', controller.removeSelected),
-          ],
+    final item = controller.selected, door = controller.selectedDoor;
+    if (controller.dragging) return const SizedBox.shrink();
+    if (item != null) {
+      // The properties panel carries the same actions.
+      if (controller.inspecting) return const SizedBox.shrink();
+      return _bar(item.type.nameAr, [
+        (Icons.tune, 'الخصائص', () => controller.inspect(true)),
+        (Icons.rotate_90_degrees_ccw, 'لف', controller.rotateSelected),
+        (Icons.copy_outlined, 'نسخة', controller.duplicateSelected),
+        (Icons.delete_outline, 'شيل', controller.removeSelected),
+      ]);
+    }
+    if (door != null) {
+      final open = controller.isOpen(door.id);
+      return _bar(controller.doorName(door), [
+        (
+          open ? Icons.door_front_door_outlined : Icons.meeting_room_outlined,
+          open ? 'اقفل الباب' : 'افتح الباب',
+          () => controller.toggleDoor(door.id),
         ),
-      ),
-    );
+        if (!door.sliding) ...[
+          (Icons.flip, 'انقل المفصلة الناحية التانية', controller.flipHinge),
+          (Icons.swap_vert, 'خليه يفتح للناحية التانية', controller.flipSide),
+        ],
+      ]);
+    }
+    return const SizedBox.shrink();
   }
 
-  Widget _action(IconData icon, String label, VoidCallback onTap) => IconButton(
-    icon: Icon(icon, color: Colors.white),
-    tooltip: label,
-    onPressed: onTap,
-  );
-
-  void _pickColor(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (_) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (_, _) => SwatchGrid(
-            colors: furniturePalette,
-            selected: controller.selected?.effectiveColor,
-            onPick: controller.colorSelected,
+  Widget _bar(String title, List<(IconData, String, VoidCallback)> actions) => Material(
+    color: AppColors.primary,
+    borderRadius: BorderRadius.circular(14),
+    elevation: 3,
+    child: Padding(
+      padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
-        ),
+          const SizedBox(width: 6),
+          for (final (icon, label, onTap) in actions)
+            IconButton(
+              icon: Icon(icon, color: Colors.white),
+              tooltip: label,
+              onPressed: onTap,
+            ),
+        ],
       ),
     ),
   );

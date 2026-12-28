@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -21,6 +23,9 @@ class EditorScreen extends StatefulWidget {
 class _EditorScreenState extends State<EditorScreen> {
   bool _show3D = false;
 
+  /// Share of the height the panel takes on a phone; dragged by its handle.
+  double _share = 0.36;
+
   EditorController get _c => widget.controller;
 
   @override
@@ -41,6 +46,33 @@ class _EditorScreenState extends State<EditorScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
+  }
+
+  Widget _handle(double height) => Semantics(
+    button: true,
+    label: 'كبّر أو صغّر القايمة',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _share = _share > 0.45 ? 0.36 : 0.62),
+      onVerticalDragUpdate: (d) => setState(() => _share = (_share - d.delta.dy / height).clamp(0.3, 0.7)),
+      child: Container(
+        height: 18,
+        color: AppColors.card,
+        alignment: Alignment.center,
+        child: Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2)),
+        ),
+      ),
+    ),
+  );
+
+  /// Away from what it acts on: over the far half of the plan.
+  Alignment _barSpot() {
+    final y = _c.selected?.y ?? _c.selectedDoor?.rect.cy;
+    final low = !_show3D && y != null && y < _c.plan.bounds.cy;
+    return low ? Alignment.topCenter : Alignment.bottomCenter;
   }
 
   @override
@@ -89,11 +121,13 @@ class _EditorScreenState extends State<EditorScreen> {
               Positioned.fill(
                 child: _show3D ? Apartment3D(controller: _c) : PlanCanvas(controller: _c),
               ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12,
-                child: Center(
+              Positioned.fill(
+                child: ListenableBuilder(
+                  listenable: _c,
+                  builder: (_, bar) => Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Align(alignment: _barSpot(), child: bar),
+                  ),
                   child: ListenableBuilder(
                     listenable: _c,
                     builder: (_, _) => SelectionBar(controller: _c),
@@ -111,9 +145,18 @@ class _EditorScreenState extends State<EditorScreen> {
                 const VerticalDivider(width: 1, color: AppColors.line)
               else
                 const Divider(height: 1, color: AppColors.line),
-              SizedBox(
-                width: wide ? 360 : null,
-                height: wide ? null : (box.maxHeight * 0.34).clamp(200.0, 300.0),
+              if (!wide) _handle(box.maxHeight),
+              ListenableBuilder(
+                listenable: _c,
+                // Properties need a little more room than the lists.
+                builder: (_, panel) {
+                  final share = _c.inspecting && _c.selected != null ? math.max(_share, 0.44) : _share;
+                  return SizedBox(
+                    width: wide ? 360 : null,
+                    height: wide ? null : math.max(box.maxHeight * share, math.min(210, box.maxHeight * 0.5)),
+                    child: panel,
+                  );
+                },
                 child: EditorPanel(controller: _c, wide: wide || box.maxWidth >= 720),
               ),
             ],
