@@ -8,6 +8,8 @@
    "category": "social",
    "name_ar": "نموذج أ",
    "area_m2": 90,
+   "generation": "new",
+   "bedrooms": 3,
    "summary_ar": "٣ أوض نوم، رسبشن شكل L، مطبخ، حمام، منشر وبلكونة",
    "asset": "assets/plans/social_90_a.json"
   }

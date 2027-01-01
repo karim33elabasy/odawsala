@@ -7,10 +7,11 @@ import '../core/catalog.dart';
 import '../core/design.dart';
 import '../core/plan.dart';
 import '../core/scene_builder.dart';
-import '../editor/design_store.dart';
 import '../editor/editor_controller.dart';
 import '../editor/editor_screen.dart';
 import '../editor/plan_canvas.dart';
+import '../projects/project.dart';
+import '../projects/project_store.dart';
 import '../theme.dart';
 
 Future<Map<String, dynamic>> _json(String asset) async =>
@@ -41,20 +42,35 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final Future<_Library> _library = _Library.load();
-  final DesignStore _store = DesignStore();
+  final ProjectStore _store = ProjectStore();
 
+  /// Opens the latest design made of [p], or starts one.
   Future<void> _open(_Library lib, PlanSummary p, String title) async {
-    final Design design = await _store.load(p.id, lib.catalog);
+    final saved = await _store.list(
+      lib.catalog,
+      planNames: {
+        for (final c in lib.categories)
+          for (final s in c.plans) s.id: s.nameAr,
+      },
+    );
+    var project =
+        saved.where((s) => s.design.planId == p.id).firstOrNull ??
+        Project(
+          id: _store.newId(),
+          name: p.nameAr,
+          design: Design(planId: p.id),
+          updatedAt: DateTime.now(),
+        );
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => EditorScreen(
           title: title,
           controller: EditorController(
-            plan: lib.plans[p.id]!,
+            plan: lib.plans[p.id]!.flipped(project.design.flip),
             catalog: lib.catalog,
-            design: design,
-            onSave: _store.save,
+            design: project.design,
+            onSave: (d) => _store.save(project = project.copyWith(design: d, updatedAt: DateTime.now())),
           ),
         ),
       ),

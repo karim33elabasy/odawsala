@@ -10,7 +10,8 @@ class DoorSwing {
 
   /// A guess, because the source drawings do not say: the door opens into the
   /// room rather than the corridor or the stairs, against the nearer side wall.
-  /// The user can change it.
+  /// The user can change it. Where the plan gives no reason to prefer one way,
+  /// a mirrored flat gets the mirror image of what the plan file's flat gets.
   factory DoorSwing.assumed(ApartmentPlan plan, Opening o) {
     final alongY = plan.runsAlongY(o);
     final r = o.rect;
@@ -21,12 +22,13 @@ class DoorSwing {
 
     int liking(Room? room) => room == null ? 0 : (room.type == RoomType.corridor ? 1 : 2);
     final positive = beyond(10), negative = beyond(-10);
-    final positiveSide = liking(positive) >= liking(negative);
+    final across = alongY ? plan.flip.x : plan.flip.y, along = alongY ? plan.flip.y : plan.flip.x;
+    final positiveSide = liking(positive) == liking(negative) ? !across : liking(positive) > liking(negative);
     final room = positiveSide ? positive : negative;
-    if (room == null) return DoorSwing(hingeAtEnd: false, positiveSide: positiveSide);
+    if (room == null) return DoorSwing(hingeAtEnd: along, positiveSide: positiveSide);
     final b = room.outline.bounds;
     final before = alongY ? r.y0 - b.y0 : r.x0 - b.x0, after = alongY ? b.y1 - r.y1 : b.x1 - r.x1;
-    return DoorSwing(hingeAtEnd: after < before, positiveSide: positiveSide);
+    return DoorSwing(hingeAtEnd: after == before ? along : after < before, positiveSide: positiveSide);
   }
 
   /// Hinged at the end with the higher coordinate along the wall.
@@ -34,6 +36,19 @@ class DoorSwing {
 
   /// Opens towards higher coordinates across the wall.
   final bool positiveSide;
+
+  /// The same door in a flat mirrored by [by]; [alongY] says how its wall runs.
+  DoorSwing flipped(PlanFlip by, bool alongY) => DoorSwing(
+    hingeAtEnd: hingeAtEnd != (alongY ? by.y : by.x),
+    positiveSide: positiveSide != (alongY ? by.x : by.y),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is DoorSwing && other.hingeAtEnd == hingeAtEnd && other.positiveSide == positiveSide;
+
+  @override
+  int get hashCode => Object.hash(hingeAtEnd, positiveSide);
 
   DoorSwing copyWith({bool? hingeAtEnd, bool? positiveSide}) =>
       DoorSwing(hingeAtEnd: hingeAtEnd ?? this.hingeAtEnd, positiveSide: positiveSide ?? this.positiveSide);
