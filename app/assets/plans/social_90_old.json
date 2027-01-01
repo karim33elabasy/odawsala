@@ -1,0 +1,911 @@
+{
+ "schema": "apartment-plan/1.0",
+ "name": "Egypt social housing 90 m2 - old shape (2018 room sizes)",
+ "units": "cm",
+ "status": "approximate reconstruction from published room sizes, not an official drawing; the arrangement of the rooms is assumed",
+ "coordinate_system": {
+  "origin": "inside corner of reception: front wall meets west wall, at floor level",
+  "x": "to the right, toward balcony and bedroom windows",
+  "y": "up the page, away from the stair hall",
+  "z": "height above finished floor",
+  "compass_north": null,
+  "unity_mapping": "position = (x/100, z/100, y/100); viewed from above this keeps the plan un-mirrored"
+ },
+ "confidence_levels": {
+  "label": "number printed on the image",
+  "scaled": "measured from image scale, +/-10 cm",
+  "source": "published measurement",
+  "assumed": "assumption, verify on site"
+ },
+ "heights": {
+  "ceiling": {
+   "value": 270,
+   "confidence": "source"
+  },
+  "doors": {
+   "value": 210,
+   "confidence": "assumed"
+  },
+  "window_sill": {
+   "value": 100,
+   "confidence": "assumed"
+  },
+  "balcony_parapet": {
+   "value": 100,
+   "confidence": "assumed"
+  }
+ },
+ "wall_thickness_note": "12 cm partitions and 20 cm outer walls are estimates",
+ "sources": [
+  "https://www.almezan.news/16277",
+  "https://www.almezan.news/208123",
+  "https://www.masrawy.com/news/news_egypt/details/2018/10/27/1451745/",
+  "https://www.masrawy.com/news/news_egypt/details/2020/5/20/1790932/"
+ ],
+ "rooms": [
+  {
+   "id": "reception",
+   "name_ar": "الرسبشن",
+   "floor_polygon": [
+    [
+     0,
+     0
+    ],
+    [
+     720,
+     0
+    ],
+    [
+     720,
+     315
+    ],
+    [
+     0,
+     315
+    ]
+   ],
+   "bounding_size": [
+    720,
+    315
+   ],
+   "net_area_m2": 22.68,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "7.20x3.15 published; rectangular, entrance at the end away from the balcony"
+  },
+  {
+   "id": "corridor",
+   "name_ar": "الطرقة",
+   "floor_polygon": [
+    [
+     372,
+     327
+    ],
+    [
+     482,
+     327
+    ],
+    [
+     482,
+     737
+    ],
+    [
+     344,
+     737
+    ],
+    [
+     344,
+     517
+    ],
+    [
+     372,
+     517
+    ]
+   ],
+   "bounding_size": [
+    138,
+    410
+   ],
+   "net_area_m2": 5.13,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "two published lobbies in a row: kitchen lobby 1.90x1.10, then bathroom lobby 2.20 long and 1.38 wide (1.40 published). That the second one widens toward the bathroom is assumed"
+  },
+  {
+   "id": "kitchen",
+   "name_ar": "المطبخ",
+   "floor_polygon": [
+    [
+     0,
+     327
+    ],
+    [
+     360,
+     327
+    ],
+    [
+     360,
+     487
+    ],
+    [
+     0,
+     487
+    ]
+   ],
+   "bounding_size": [
+    360,
+    160
+   ],
+   "net_area_m2": 5.76,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "3.60x1.60 published, a galley; it gets its light through the laundry balcony"
+  },
+  {
+   "id": "utility",
+   "name_ar": "المنشر",
+   "floor_polygon": [
+    [
+     0,
+     499
+    ],
+    [
+     150,
+     499
+    ],
+    [
+     150,
+     619
+    ],
+    [
+     0,
+     619
+    ]
+   ],
+   "bounding_size": [
+    150,
+    120
+   ],
+   "net_area_m2": 1.8,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "1.50x1.20 published as kitchen balcony; reached from the kitchen"
+  },
+  {
+   "id": "bathroom",
+   "name_ar": "الحمام",
+   "floor_polygon": [
+    [
+     162,
+     499
+    ],
+    [
+     332,
+     499
+    ],
+    [
+     332,
+     634
+    ],
+    [
+     162,
+     634
+    ]
+   ],
+   "bounding_size": [
+    170,
+    135
+   ],
+   "net_area_m2": 2.29,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "1.70x1.35 published"
+  },
+  {
+   "id": "bedroom_front",
+   "name_ar": "أوضة نوم 1 (جنب الرسبشن)",
+   "floor_polygon": [
+    [
+     494,
+     327
+    ],
+    [
+     804,
+     327
+    ],
+    [
+     804,
+     617
+    ],
+    [
+     494,
+     617
+    ]
+   ],
+   "bounding_size": [
+    310,
+    290
+   ],
+   "net_area_m2": 8.99,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "3.10x2.90 published"
+  },
+  {
+   "id": "bedroom_middle",
+   "name_ar": "أوضة نوم 2 (الوسط)",
+   "floor_polygon": [
+    [
+     494,
+     629
+    ],
+    [
+     809,
+     629
+    ],
+    [
+     809,
+     964
+    ],
+    [
+     494,
+     964
+    ]
+   ],
+   "bounding_size": [
+    315,
+    335
+   ],
+   "net_area_m2": 10.55,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "3.15x3.35 published"
+  },
+  {
+   "id": "bedroom_master",
+   "name_ar": "أوضة النوم الرئيسية",
+   "floor_polygon": [
+    [
+     102,
+     749
+    ],
+    [
+     482,
+     749
+    ],
+    [
+     482,
+     1059
+    ],
+    [
+     102,
+     1059
+    ]
+   ],
+   "bounding_size": [
+    380,
+    310
+   ],
+   "net_area_m2": 11.78,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "3.10x3.80 published; placed across the end of the corridor as in the ministry's schematic"
+  },
+  {
+   "id": "balcony",
+   "name_ar": "البلكونة",
+   "floor_polygon": [
+    [
+     732,
+     0
+    ],
+    [
+     832,
+     0
+    ],
+    [
+     832,
+     315
+    ],
+    [
+     732,
+     315
+    ]
+   ],
+   "bounding_size": [
+    100,
+    315
+   ],
+   "net_area_m2": 3.15,
+   "furnishable": true,
+   "confidence": "source",
+   "note": "1.00 deep published; 3.45 long published, drawn 3.15 to match the reception's width"
+  }
+ ],
+ "walls": [
+  {
+   "id": "W01",
+   "name": "front wall",
+   "x_min": -20,
+   "y_min": -20,
+   "x_max": 732,
+   "y_max": 0,
+   "height": 270
+  },
+  {
+   "id": "W02",
+   "name": "reception west",
+   "x_min": -20,
+   "y_min": 0,
+   "x_max": 0,
+   "y_max": 315,
+   "height": 270
+  },
+  {
+   "id": "W03",
+   "name": "reception north",
+   "x_min": -20,
+   "y_min": 315,
+   "x_max": 824,
+   "y_max": 327,
+   "height": 270
+  },
+  {
+   "id": "W04",
+   "name": "reception/balcony",
+   "x_min": 720,
+   "y_min": 0,
+   "x_max": 732,
+   "y_max": 315,
+   "height": 270
+  },
+  {
+   "id": "W05",
+   "name": "balcony parapet south",
+   "x_min": 732,
+   "y_min": -12,
+   "x_max": 844,
+   "y_max": 0,
+   "height": 100
+  },
+  {
+   "id": "W06",
+   "name": "balcony parapet east",
+   "x_min": 832,
+   "y_min": 0,
+   "x_max": 844,
+   "y_max": 315,
+   "height": 100
+  },
+  {
+   "id": "W07",
+   "name": "balcony parapet return",
+   "x_min": 824,
+   "y_min": 315,
+   "x_max": 844,
+   "y_max": 327,
+   "height": 100
+  },
+  {
+   "id": "W08",
+   "name": "kitchen west",
+   "x_min": -20,
+   "y_min": 327,
+   "x_max": 0,
+   "y_max": 487,
+   "height": 270
+  },
+  {
+   "id": "W09",
+   "name": "kitchen north",
+   "x_min": -20,
+   "y_min": 487,
+   "x_max": 360,
+   "y_max": 499,
+   "height": 270
+  },
+  {
+   "id": "W10",
+   "name": "kitchen/corridor",
+   "x_min": 360,
+   "y_min": 327,
+   "x_max": 372,
+   "y_max": 517,
+   "height": 270
+  },
+  {
+   "id": "W11",
+   "name": "corridor jamb",
+   "x_min": 344,
+   "y_min": 499,
+   "x_max": 360,
+   "y_max": 517,
+   "height": 270
+  },
+  {
+   "id": "W12",
+   "name": "utility west",
+   "x_min": -20,
+   "y_min": 499,
+   "x_max": 0,
+   "y_max": 639,
+   "height": 270
+  },
+  {
+   "id": "W13",
+   "name": "utility north",
+   "x_min": 0,
+   "y_min": 619,
+   "x_max": 150,
+   "y_max": 639,
+   "height": 270
+  },
+  {
+   "id": "W14",
+   "name": "utility/bathroom",
+   "x_min": 150,
+   "y_min": 499,
+   "x_max": 162,
+   "y_max": 654,
+   "height": 270
+  },
+  {
+   "id": "W15",
+   "name": "bathroom north",
+   "x_min": 162,
+   "y_min": 634,
+   "x_max": 332,
+   "y_max": 654,
+   "height": 270
+  },
+  {
+   "id": "W16",
+   "name": "bathroom/corridor",
+   "x_min": 332,
+   "y_min": 499,
+   "x_max": 344,
+   "y_max": 654,
+   "height": 270
+  },
+  {
+   "id": "W17",
+   "name": "corridor west upper",
+   "x_min": 324,
+   "y_min": 654,
+   "x_max": 344,
+   "y_max": 729,
+   "height": 270
+  },
+  {
+   "id": "W18",
+   "name": "corridor/bedrooms",
+   "x_min": 482,
+   "y_min": 327,
+   "x_max": 494,
+   "y_max": 964,
+   "height": 270
+  },
+  {
+   "id": "W19",
+   "name": "front bedroom/middle bedroom",
+   "x_min": 494,
+   "y_min": 617,
+   "x_max": 829,
+   "y_max": 629,
+   "height": 270
+  },
+  {
+   "id": "W20",
+   "name": "front bedroom east",
+   "x_min": 804,
+   "y_min": 327,
+   "x_max": 824,
+   "y_max": 617,
+   "height": 270
+  },
+  {
+   "id": "W21",
+   "name": "middle bedroom east",
+   "x_min": 809,
+   "y_min": 629,
+   "x_max": 829,
+   "y_max": 964,
+   "height": 270
+  },
+  {
+   "id": "W22",
+   "name": "master south",
+   "x_min": 82,
+   "y_min": 729,
+   "x_max": 344,
+   "y_max": 749,
+   "height": 270
+  },
+  {
+   "id": "W23",
+   "name": "master door wall",
+   "x_min": 344,
+   "y_min": 737,
+   "x_max": 482,
+   "y_max": 749,
+   "height": 270
+  },
+  {
+   "id": "W24",
+   "name": "master west",
+   "x_min": 82,
+   "y_min": 749,
+   "x_max": 102,
+   "y_max": 1059,
+   "height": 270
+  },
+  {
+   "id": "W25",
+   "name": "master north",
+   "x_min": 82,
+   "y_min": 1059,
+   "x_max": 482,
+   "y_max": 1079,
+   "height": 270
+  },
+  {
+   "id": "W26",
+   "name": "master east upper",
+   "x_min": 482,
+   "y_min": 964,
+   "x_max": 502,
+   "y_max": 1079,
+   "height": 270
+  },
+  {
+   "id": "W27",
+   "name": "middle bedroom north",
+   "x_min": 502,
+   "y_min": 964,
+   "x_max": 829,
+   "y_max": 984,
+   "height": 270
+  }
+ ],
+ "columns": [],
+ "openings": [
+  {
+   "id": "D01",
+   "type": "entrance_door",
+   "wall": "W01",
+   "x_min": 5,
+   "y_min": -20,
+   "x_max": 105,
+   "y_max": 0,
+   "width": 100,
+   "connects": [
+    "outside",
+    "reception"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": "1.00 leaf published for the current model; position assumed"
+  },
+  {
+   "id": "D02",
+   "type": "opening",
+   "wall": "W03",
+   "x_min": 372,
+   "y_min": 315,
+   "x_max": 482,
+   "y_max": 327,
+   "width": 110,
+   "connects": [
+    "reception",
+    "corridor"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": "the corridor opens off the reception, no door"
+  },
+  {
+   "id": "D03",
+   "type": "door",
+   "wall": "W10",
+   "x_min": 360,
+   "y_min": 345,
+   "x_max": 372,
+   "y_max": 435,
+   "width": 90,
+   "connects": [
+    "kitchen",
+    "corridor"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": ""
+  },
+  {
+   "id": "D04",
+   "type": "door",
+   "wall": "W09",
+   "x_min": 40,
+   "y_min": 487,
+   "x_max": 110,
+   "y_max": 499,
+   "width": 70,
+   "connects": [
+    "kitchen",
+    "utility"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": "usually a glazed door, the kitchen's only daylight"
+  },
+  {
+   "id": "D05",
+   "type": "door",
+   "wall": "W16",
+   "x_min": 332,
+   "y_min": 540,
+   "x_max": 344,
+   "y_max": 610,
+   "width": 70,
+   "connects": [
+    "bathroom",
+    "corridor"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": ""
+  },
+  {
+   "id": "D06",
+   "type": "door",
+   "wall": "W18",
+   "x_min": 482,
+   "y_min": 340,
+   "x_max": 494,
+   "y_max": 430,
+   "width": 90,
+   "connects": [
+    "bedroom_front",
+    "corridor"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": ""
+  },
+  {
+   "id": "D07",
+   "type": "door",
+   "wall": "W18",
+   "x_min": 482,
+   "y_min": 637,
+   "x_max": 494,
+   "y_max": 727,
+   "width": 90,
+   "connects": [
+    "bedroom_middle",
+    "corridor"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": ""
+  },
+  {
+   "id": "D08",
+   "type": "door",
+   "wall": "W23",
+   "x_min": 382,
+   "y_min": 737,
+   "x_max": 472,
+   "y_max": 749,
+   "width": 90,
+   "connects": [
+    "bedroom_master",
+    "corridor"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": null,
+   "confidence": "assumed",
+   "note": ""
+  },
+  {
+   "id": "D09",
+   "type": "balcony_door",
+   "wall": "W04",
+   "x_min": 720,
+   "y_min": 70,
+   "x_max": 732,
+   "y_max": 245,
+   "width": 175,
+   "connects": [
+    "reception",
+    "balcony"
+   ],
+   "sill": 0,
+   "height": 210,
+   "swing": "sliding",
+   "confidence": "assumed",
+   "note": "two-leaf sliding aluminium door; width and position assumed"
+  },
+  {
+   "id": "N01",
+   "type": "window",
+   "wall": "W20",
+   "x_min": 804,
+   "y_min": 422,
+   "x_max": 824,
+   "y_max": 522,
+   "width": 100,
+   "connects": [
+    "bedroom_front",
+    "outside"
+   ],
+   "sill": 100,
+   "height": 100,
+   "swing": null,
+   "confidence": "assumed",
+   "note": "1.00x1.00 published for the current model"
+  },
+  {
+   "id": "N02",
+   "type": "window",
+   "wall": "W21",
+   "x_min": 809,
+   "y_min": 746,
+   "x_max": 829,
+   "y_max": 846,
+   "width": 100,
+   "connects": [
+    "bedroom_middle",
+    "outside"
+   ],
+   "sill": 100,
+   "height": 100,
+   "swing": null,
+   "confidence": "assumed",
+   "note": "1.00x1.00 published for the current model"
+  },
+  {
+   "id": "N03",
+   "type": "window",
+   "wall": "W25",
+   "x_min": 236,
+   "y_min": 1059,
+   "x_max": 347,
+   "y_max": 1079,
+   "width": 111,
+   "connects": [
+    "bedroom_master",
+    "outside"
+   ],
+   "sill": 100,
+   "height": 92,
+   "swing": null,
+   "confidence": "assumed",
+   "note": "1.11x0.92 published for the larger room of the current model; which wall is assumed"
+  },
+  {
+   "id": "N05",
+   "type": "utility_opening",
+   "wall": "W13",
+   "x_min": 30,
+   "y_min": 619,
+   "x_max": 120,
+   "y_max": 639,
+   "width": 90,
+   "connects": [
+    "utility",
+    "outside"
+   ],
+   "sill": 100,
+   "height": 170,
+   "swing": null,
+   "confidence": "assumed",
+   "note": "open/louvered side of the laundry balcony, toward the light well"
+  }
+ ],
+ "open_connections": [],
+ "known_conflicts": [
+  {
+   "item": "arrangement of the rooms",
+   "used": "ministry schematic topology with the 2018 room sizes",
+   "alternatives": [],
+   "confidence": "assumed",
+   "note": "no drawing of this model was found; only the list of room sizes is published"
+  },
+  {
+   "item": "balcony length",
+   "used": 315,
+   "alternatives": [
+    345
+   ],
+   "confidence": "assumed",
+   "note": "3.45 published; 3.15 + 0.12 + 0.20 of walls is 3.47, so 3.45 is read as measured over the walls"
+  },
+  {
+   "item": "bathroom lobby width",
+   "used": 138,
+   "alternatives": [
+    140
+   ],
+   "confidence": "assumed",
+   "note": "laundry balcony 150 + wall 12 + bathroom 170 + wall 12 leaves 138 beside a 360 kitchen"
+  },
+  {
+   "item": "kitchen area",
+   "used": 5.76,
+   "alternatives": [
+    6.76
+   ],
+   "note": "Masrawy gives 6.76 m2; the Almezan cm list adds up"
+  },
+  {
+   "item": "bathroom area",
+   "used": 2.3,
+   "alternatives": [
+    3.0
+   ],
+   "note": "Masrawy gives 3 m2 in total"
+  },
+  {
+   "item": "bedroom widths on the facade",
+   "used": [
+    310,
+    315
+   ],
+   "alternatives": [],
+   "note": "published widths differ by 5 cm, so the facade steps 5 cm between the two rooms"
+  }
+ ],
+ "missing": [
+  "a measured drawing of this model",
+  "columns and beam drops",
+  "door swing directions",
+  "bathroom window",
+  "kitchen window onto the laundry balcony",
+  "plumbing and electrical points",
+  "exact balcony door size"
+ ],
+ "floor_variants": {
+  "note": "4 flats per floor, numbered 1..24 floor after floor; odd numbers as drawn, even numbers mirrored left-right. Mirror geometry only, never furniture meshes",
+  "transforms_xy": [
+   [
+    1,
+    1
+   ],
+   [
+    -1,
+    1
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    -1,
+    1
+   ]
+  ]
+ },
+ "rules_for_ai": [
+  "Use coordinates as the source of truth, not the picture.",
+  "Walls are full solids: subtract openings from them.",
+  "Columns are extra solids overlapping rooms or walls: union them with walls and keep furniture out.",
+  "Never place furniture in shaft, in front of doors, or across the corridor.",
+  "Do not invent values listed in missing; ask or mark as assumption.",
+  "Room sizes tagged source are published; every position is assumed. Say so when asked how exact the plan is."
+ ]
+}

@@ -25,7 +25,8 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await tester.pumpAndSettle();
-      await tester.tap(find.text('ابدأ الفرش'));
+      // One card for each plan; the first is the 90 m² flat of the current model.
+      await tester.tap(find.text('ابدأ الفرش').first);
       await tester.pumpAndSettle();
       expect(find.byType(PlanCanvas), findsOneWidget);
 

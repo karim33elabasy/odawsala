@@ -318,6 +318,7 @@ class PlanSummary {
       asset = j['asset'] as String,
       generation = j['generation'] as String? ?? 'new',
       bedrooms = j['bedrooms'] as int? ?? 0,
+      approx = j['approx'] as bool? ?? false,
       unitsPerFloor = j['units_per_floor'] as int? ?? 4,
       unitFlips = [
         for (final f in j['unit_flips'] as List? ?? const []) PlanFlip(x: f[0] as bool, y: f[1] as bool),
@@ -338,6 +339,10 @@ class PlanSummary {
 
   /// 0 when the index does not say.
   final int bedrooms;
+
+  /// Rebuilt from published room sizes rather than a drawing: the rooms are the
+  /// right size, but where they lie is a best guess.
+  final bool approx;
   final int unitsPerFloor;
 
   /// The orientation of each flat on a floor, in the order they are numbered.
