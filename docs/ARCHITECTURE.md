@@ -81,6 +81,21 @@ moves the piece itself (it only shows the door areas): it shows the snapped posi
 - Furniture turns in 90° steps.
 - One design is kept per plan, on the device only.
 
+## Sharing
+
+`app/lib/src/share` takes a design out of the app and back in. `SharedDesign` wraps
+`Design.toJson()` untouched, with the design's name and the flat's number.
+
+- **File:** `<name>.odasala`, JSON `{"schema": "oda-w-sala-file/1", "app", "name", "unit", "design"}`.
+- **Link:** `https://<SHARE_BASE>/#/d/<payload>` (the web build, 2D only; set with
+  `--dart-define=SHARE_BASE=`) or `odawsala://d/<payload>` for the installed app. The payload is a
+  version character, then base64url of the zlib-packed JSON. Format `1` packs with a preset
+  dictionary in `share_doc.dart` that must never change, and rounds numbers to 0.01 cm.
+  A dozen pieces make a link of about 430 characters, sixty recoloured ones about 2900.
+- **Picture:** the plan drawn off-screen by `share_image.dart` with the same floor and furniture
+  painters as the editor, under the design's name and over the app's.
+- **Coming in:** `design_import.dart` has the file picker and `IncomingLinks` (on `app_links`).
+
 ## Third-party
 
 `unity/Assets/Settings`, the two URP assets beside it and `unity/ProjectSettings` started
