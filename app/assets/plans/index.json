@@ -6,12 +6,49 @@
   {
    "id": "social_90_a",
    "category": "social",
-   "name_ar": "نموذج أ",
+   "name_ar": "٩٠ متر · الشكل الجديد",
    "area_m2": 90,
    "generation": "new",
    "bedrooms": 3,
+   "unit_flips": [[false, false], [true, false], [false, false], [true, false]],
    "summary_ar": "٣ أوض نوم، رسبشن شكل L، مطبخ، حمام، منشر وبلكونة",
    "asset": "assets/plans/social_90_a.json"
+  },
+  {
+   "id": "social_90_old",
+   "category": "social",
+   "name_ar": "٩٠ متر · الشكل القديم",
+   "area_m2": 90,
+   "generation": "old",
+   "bedrooms": 3,
+   "approx": true,
+   "unit_flips": [[false, false], [true, false], [false, false], [true, false]],
+   "summary_ar": "٣ أوض نوم، رسبشن مستطيل طويل، مطبخ بالطول، حمام، منشر وبلكونة · توزيع الأوض تقريبي",
+   "asset": "assets/plans/social_90_old.json"
+  },
+  {
+   "id": "social_75_new",
+   "category": "social",
+   "name_ar": "٧٥ متر · الشكل الجديد",
+   "area_m2": 75,
+   "generation": "new",
+   "bedrooms": 2,
+   "approx": true,
+   "unit_flips": [[false, false], [true, false], [false, false], [true, false]],
+   "summary_ar": "أوضتين نوم، رسبشن شكل L، مطبخ صغير، حمام في آخر الطرقة، منشر وبلكونة · توزيع الأوض تقريبي",
+   "asset": "assets/plans/social_75_new.json"
+  },
+  {
+   "id": "social_75_old",
+   "category": "social",
+   "name_ar": "٧٥ متر · الشكل القديم",
+   "area_m2": 75,
+   "generation": "old",
+   "bedrooms": 2,
+   "approx": true,
+   "unit_flips": [[false, false], [true, false], [false, false], [true, false]],
+   "summary_ar": "أوضتين نوم، رسبشن مستطيل طويل، مطبخ بالطول، حمام، منشر وبلكونة · توزيع الأوض تقريبي",
+   "asset": "assets/plans/social_75_old.json"
   }
  ]
 }
