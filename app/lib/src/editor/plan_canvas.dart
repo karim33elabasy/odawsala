@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/catalog.dart';
 import '../core/design.dart';
 import '../core/geometry.dart';
+import '../core/orientation.dart';
 import '../core/plan.dart';
 import '../core/scene_builder.dart';
 import '../theme.dart';
@@ -408,38 +409,62 @@ class _PlanPainter extends CustomPainter {
   bool shouldRepaint(_PlanPainter old) => true;
 }
 
-/// Small outline of a plan for the home screen.
+/// Small picture of a plan for the home screen: floors and walls, and the
+/// pieces of [design] as plain blocks. [entrance] marks the front door.
 class PlanThumb extends StatelessWidget {
-  const PlanThumb(this.scene, {super.key});
+  const PlanThumb(this.scene, {super.key, this.design, this.entrance = false});
 
   final ApartmentScene scene;
+  final Design? design;
+  final bool entrance;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: _PlanThumbPainter(scene));
+  Widget build(BuildContext context) => CustomPaint(painter: _PlanThumbPainter(scene, design, entrance));
 }
 
 class _PlanThumbPainter extends CustomPainter {
-  _PlanThumbPainter(this.scene);
+  _PlanThumbPainter(this.scene, this.design, this.entrance);
 
   final ApartmentScene scene;
+  final Design? design;
+  final bool entrance;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final view = _View.fit(size, scene.plan.bounds, 1, Offset.zero);
+    final plan = scene.plan;
+    final view = _View.fit(size, plan.bounds, 1, Offset.zero);
     canvas
       ..translate(view.origin.dx, view.origin.dy)
       ..scale(view.scale, -view.scale);
     for (final f in scene.floors) {
-      final type = scene.plan.roomById(f.roomId)?.type ?? RoomType.corridor;
+      final type = plan.roomById(f.roomId)?.type ?? RoomType.corridor;
       canvas.drawRect(_PlanPainter._r(f.box.rect.inflate(0.3)), Paint()..color = _PlanPainter._floor(type));
+    }
+    final d = design;
+    if (d != null) {
+      // Rugs under everything else, and what hangs high not at all.
+      for (final rugs in const [true, false]) {
+        for (final i in d.items) {
+          if (i.type.isRug != rugs || i.type.z >= 150) continue;
+          final fill = Paint()..color = Color(i.effectiveColor).withValues(alpha: rugs ? 0.55 : 1);
+          for (final r in i.footprint) {
+            canvas.drawRect(_PlanPainter._r(r), fill);
+          }
+        }
+      }
     }
     for (final s in scene.solids) {
       if (s.z == 0 && s.h > 150) {
         canvas.drawRect(_PlanPainter._r(s.rect), Paint()..color = AppColors.wall);
       }
     }
+    final door = entrance ? entranceOf(plan) : null;
+    if (door != null) {
+      canvas.drawRect(_PlanPainter._r(door.rect.inflate(6)), Paint()..color = AppColors.accent);
+    }
   }
 
   @override
-  bool shouldRepaint(_PlanThumbPainter old) => old.scene != scene;
+  bool shouldRepaint(_PlanThumbPainter old) =>
+      old.scene != scene || old.design != design || old.entrance != entrance;
 }

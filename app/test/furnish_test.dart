@@ -13,6 +13,7 @@ import 'support.dart';
 void main() {
   final catalog = loadCatalog();
   final plans = planVariants();
+  final all = {...plans, ...indexedPlans()};
 
   test('every style only asks for pieces and designs the catalogue has', () {
     final ids = <String>{};
@@ -43,7 +44,7 @@ void main() {
     expect(roomRoles(plans['two bedrooms']!).values, isNot(contains(RoomRole.guest)));
   });
 
-  for (final plan in plans.entries) {
+  for (final plan in all.entries) {
     for (final style in furnishStyles) {
       test('${style.nameAr} on the plan ${plan.key}', () {
         final p = plan.value;

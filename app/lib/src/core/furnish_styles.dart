@@ -184,7 +184,7 @@ const List<FurnishStyle> furnishStyles = [
         Want(Spot.rug, [Pick('rug_200'), Pick('rug_round')], anchor: Spot.coffee),
       ],
       RoomRole.kitchen: [
-        Want(Spot.sink, [Pick('kitchen_sink')]),
+        Want(Spot.sink, [Pick('kitchen_sink'), Pick('kitchen_sink', w: 80)]),
         Want(Spot.counter, [Pick('kitchen_base_80'), Pick('kitchen_base_60')]),
         Want(Spot.cooker, [Pick('stove_60')]),
         Want(Spot.fridge, [Pick('fridge')]),
@@ -279,7 +279,10 @@ const List<FurnishStyle> furnishStyles = [
         Want(Spot.above, [Pick('ac')], anchor: Spot.sofa),
       ],
       RoomRole.kitchen: [
-        Want(Spot.sink, [Pick('kitchen_sink', color: _charcoal)]),
+        Want(Spot.sink, [
+          Pick('kitchen_sink', color: _charcoal),
+          Pick('kitchen_sink', w: 80, color: _charcoal),
+        ]),
         Want(Spot.counter, [
           Pick('kitchen_base_80', color: _charcoal),
           Pick('kitchen_base_60', color: _charcoal),
@@ -385,7 +388,7 @@ const List<FurnishStyle> furnishStyles = [
         Want(Spot.corner, [Pick('plant')], anchor: Spot.sofa),
       ],
       RoomRole.kitchen: [
-        Want(Spot.sink, [Pick('kitchen_sink', color: _cream)]),
+        Want(Spot.sink, [Pick('kitchen_sink', color: _cream), Pick('kitchen_sink', w: 80, color: _cream)]),
         Want(Spot.counter, [Pick('kitchen_base_80', color: _cream), Pick('kitchen_base_60', color: _cream)]),
         Want(Spot.cooker, [Pick('stove_90'), Pick('stove_60')]),
         Want(Spot.above, [Pick('hood_60')], anchor: Spot.cooker),
@@ -475,7 +478,7 @@ const List<FurnishStyle> furnishStyles = [
         Want(Spot.corner, [Pick('plant')], anchor: Spot.sofa),
       ],
       RoomRole.kitchen: [
-        Want(Spot.sink, [Pick('kitchen_sink')]),
+        Want(Spot.sink, [Pick('kitchen_sink'), Pick('kitchen_sink', w: 80)]),
         Want(Spot.counter, [Pick('kitchen_base_80'), Pick('kitchen_base_60')]),
         Want(Spot.cooker, [Pick('stove_90'), Pick('stove_60')]),
         Want(Spot.above, [Pick('hood_60')], anchor: Spot.cooker),

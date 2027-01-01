@@ -1,36 +1,24 @@
 <!DOCTYPE html>
-<html>
+<!-- No dir="rtl" here: Flutter lays out its own layers and misplaces them in an RTL page. -->
+<html lang="ar">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Replaced by the value of `--base-href` given to `flutter build web`. -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="افرش شقتك في الإسكان الاجتماعي (٧٥ و٩٠ متر) قبل ما تشتري حاجة: جرّب العفش بمقاساته، شوفها 3D، وابعت التصميم لأهلك بلينك.">
+  <meta name="theme-color" content="#14524F">
 
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <!-- What WhatsApp and Facebook show for a shared link. The design itself is
+       in the part after #, which they never see, so every link looks the same. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="أوضة وصالة">
+  <meta property="og:title" content="أوضة وصالة · افرش شقتك قبل ما تشتري">
+  <meta property="og:description" content="تصميم شقة إسكان اجتماعي مفروشة. افتح اللينك وشوفها وعدّل فيها براحتك.">
+  <meta property="og:locale" content="ar_EG">
+  <meta name="twitter:card" content="summary">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -38,21 +26,30 @@
   <meta name="apple-mobile-web-app-title" content="أوضة وصالة">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>أوضة وصالة</title>
+  <title>أوضة وصالة · افرش شقتك قبل ما تشتري</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { height: 100%; margin: 0; background: #EDEFEA; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px;
+      font-family: system-ui, sans-serif; color: #14524F;
+    }
+    #loading b { font-size: 30px; }
+    #loading span { color: #5C6A69; }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <!-- Shown until Flutter draws its first frame, then covered by it. -->
+  <div id="loading" dir="rtl"><b>أوضة وصالة</b><span>لحظة واحدة…</span></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      if (el) el.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

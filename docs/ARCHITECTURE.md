@@ -144,3 +144,55 @@ A `Project` (`lib/src/projects`) is a named design with the flat number it was m
 save at every change writes one entry. Entries that cannot be read are skipped and left
 in storage. The first listing turns a `design.<planId>` key, from when there was one
 design per plan, into a project and leaves the old key alone.
+
+## Furnishing in one go
+
+`core/furnish.dart` furnishes a flat, or one room, from a style. A style
+(`core/furnish_styles.dart`) lists what each kind of room wants, each want with one or more
+picks from the catalogue in order of preference; the engine knows how each kind of piece is
+placed. Rooms are known only by type, outline, doors and windows, so the same code serves
+every plan in every orientation. `roomRoles` gives the bedrooms their use: the biggest is
+the master, the others alternate between children and guests.
+
+A piece is tried in many places, mostly along the walls, and takes the cheapest one that
+passes `PlacementRules.check`, stays out of door swings and walkways, leaves the floor other
+pieces need in front of them, and keeps every door and every piece reachable on foot (a
+flood fill over the floor, for someone 45 cm wide). What does not fit is left out.
+
+Kitchens and bathrooms are placed as a group (`_fittings`). When the listed order leaves
+out one of the pieces a home cannot do without (sink, cooker, fridge, washer, toilet,
+basin), the group is taken back and retried in every order of those pieces, smallest picks
+first, and the first order that places them all is kept. That is what fits a 160 cm galley.
+
+`test/furnish_test.dart` furnishes every plan of the index in all four orientations with
+every style and checks the result; `FURNISH_PNG_DIR=<dir> flutter test
+test/furnish_render_test.dart` draws each plan and style to a PNG to look at.
+
+## Home and the start flow
+
+`lib/src/home`. `HomeScreen` lists the projects of the one `ProjectStore` made in
+`main.dart`, newest first, and starts new ones. `StartScreen` asks four things on one
+page: area, model (old or new, with a hint read from the reception's outline and a badge
+on `approx` plans), the flat's number and how to start (a style or empty). It returns a
+`StartChoice`; the home screen furnishes, names (`uniqueName`), saves and opens the
+project, and the choice is remembered for next time.
+
+`OrientationPicker` turns a flat number into a `PlanFlip` through the index and lets the
+user flip by hand. Numbering differs between buildings, so it also says what is on which
+hand on the way in (`core/orientation.dart`: `entranceCue` reads it from the plan) and
+marks the flat's door on the thumbnail. `ProjectScreen` wraps the editor: it saves at every
+change, renames, and re-orients a design with `Design.flippedTo`, rebuilding the editor
+(undo history is lost).
+
+A design that comes in by link or file (`IncomingLinks`, `pickDesignFile`) is shown with
+its name and thumbnail and, once confirmed, saved as a new project; a name already taken
+gets a number. A plan this build does not have, or a damaged document, gives a message.
+On the web the link is the page's own address: the first one is `Uri.base`, later ones
+arrive as route names and `main.dart` passes them to the same stream.
+
+## Web build
+
+`.github/workflows/web.yml` builds `flutter build web --release --no-web-resources-cdn
+--base-href /odawsala/` on every push to `main` and publishes it with GitHub Pages. It is
+the 2D app, and the page shared links open; `SHARE_BASE` must point at it. `web/index.html`
+keeps the page left-to-right on purpose: Flutter misplaces its layers in an RTL document.

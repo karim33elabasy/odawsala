@@ -34,6 +34,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 
 import 'share_doc.dart';
 
@@ -73,10 +74,15 @@ Future<SharedDesign> readDesignFile(String name, int? length, Future<List<int>> 
 
 /// Links to designs that open the app or reach it while it runs.
 class IncomingLinks {
-  /// Listens to the platform. Create it once, early, or the launch link is missed.
-  factory IncomingLinks() {
+  /// Listens to the platform, and to [also]. Create it once, early, or the
+  /// launch link is missed.
+  factory IncomingLinks({Stream<Uri>? also}) {
     final links = AppLinks();
-    return IncomingLinks.from(links.getInitialLink, links.uriLinkStream);
+    final all = StreamController<Uri>();
+    links.uriLinkStream.listen(all.add, onError: (Object _) {});
+    also?.listen(all.add);
+    // In a browser the page's own address is the link, whatever the plugin makes of it.
+    return IncomingLinks.from(kIsWeb ? () async => Uri.base : links.getInitialLink, all.stream);
   }
 
   /// With another source of links, for tests.

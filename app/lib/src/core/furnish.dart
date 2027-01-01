@@ -272,16 +272,102 @@ class _Layout {
           _ceiling(w);
         case Spot.rug:
           _rug(w);
-        case Spot.sink || Spot.cooker || Spot.fridge || Spot.counter:
-          _kitchen(w);
-        case Spot.washer:
-          if (!items.any((i) => i.type.shape == 'washer')) {
-            room.type == RoomType.kitchen ? _kitchen(w) : _loose(w);
-          }
+        case Spot.sink ||
+            Spot.cooker ||
+            Spot.fridge ||
+            Spot.counter ||
+            Spot.washer ||
+            Spot.shower ||
+            Spot.toilet ||
+            Spot.basin:
+          final group = [w, ...wants.skip(n + 1).where((x) => _fitted.contains(x.spot))];
+          used.addAll(group);
+          _fittings(group);
         case Spot.upper:
           _uppers(w);
-        case Spot.shower || Spot.toilet || Spot.basin:
-          _fixture(w);
+      }
+    }
+  }
+
+  static const _fitted = {
+    Spot.sink,
+    Spot.cooker,
+    Spot.fridge,
+    Spot.counter,
+    Spot.washer,
+    Spot.shower,
+    Spot.toilet,
+    Spot.basin,
+  };
+
+  /// What a kitchen or a bathroom is no use without. The washing machine
+  /// counts while the flat has none.
+  static const _vital = {Spot.sink, Spot.cooker, Spot.fridge, Spot.toilet, Spot.basin, Spot.washer};
+
+  /// Set while a tight room is tried again: the smallest pick goes first.
+  bool _compact = false;
+
+  bool get _washed => items.any((i) => i.type.shape == 'washer');
+
+  /// The fitted pieces of a kitchen or bathroom, in the order listed. In a
+  /// room too small for that, the vital ones go first and as small as the
+  /// style allows, in whichever order gets the most of them in, and the rest
+  /// take what is left.
+  void _fittings(List<Want> group) {
+    void place(Iterable<Want> order, {bool compact = false}) {
+      for (final w in order) {
+        _compact = compact && _vital.contains(w.spot);
+        switch (w.spot) {
+          case Spot.shower || Spot.toilet || Spot.basin:
+            _fixture(w);
+          case Spot.washer:
+            if (!_washed) room.type == RoomType.kitchen ? _kitchen(w) : _loose(w);
+          default:
+            _kitchen(w);
+        }
+      }
+      _compact = false;
+    }
+
+    final vital = [
+      for (final w in group)
+        if (_vital.contains(w.spot)) w,
+    ];
+    int missing() =>
+        vital.where((w) => w.spot == Spot.washer ? !_washed : put[w.spot]?.isEmpty ?? true).length;
+    final mark = _mark(), serial = job._serial;
+    place(group);
+    var least = missing();
+    if (least == 0) return;
+    final rest = [
+      for (final w in group)
+        if (!_vital.contains(w.spot)) w,
+    ];
+    List<Want>? best;
+    for (final order in _orders(vital)) {
+      _rewind(mark);
+      job._serial = serial;
+      place([...order, ...rest], compact: true);
+      final m = missing();
+      if (m == 0) return;
+      if (m < least) (least, best) = (m, order);
+    }
+    _rewind(mark);
+    job._serial = serial;
+    best == null ? place(group) : place([...best, ...rest], compact: true);
+  }
+
+  static Iterable<List<Want>> _orders(List<Want> of) sync* {
+    if (of.length < 2) {
+      yield of;
+      return;
+    }
+    for (final first in of) {
+      for (final tail in _orders([
+        for (final w in of)
+          if (!identical(w, first)) w,
+      ])) {
+        yield [first, ...tail];
       }
     }
   }
@@ -1134,7 +1220,7 @@ class _Layout {
     for (var k = 0; k < w.count; k++) {
       (_Cand, double)? found;
       var depth = 60.0;
-      for (final (n, p) in w.picks.indexed) {
+      for (final (n, p) in _picks(w)) {
         final t = job.type(p);
         if (t == null) continue;
         for (final front in const [60.0, 45.0]) {
@@ -1201,8 +1287,11 @@ class _Layout {
     }
   }
 
+  /// The picks of [w] with their rank, in the order to try them.
+  Iterable<(int, Pick)> _picks(Want w) => _compact ? w.picks.reversed.indexed : w.picks.indexed;
+
   void _fixture(Want w) {
-    for (final (n, p) in w.picks.indexed) {
+    for (final (n, p) in _picks(w)) {
       final t = job.type(p);
       if (t == null) continue;
       for (final front in const [55.0, 45.0]) {

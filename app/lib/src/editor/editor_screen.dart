@@ -18,6 +18,7 @@ class EditorScreen extends StatefulWidget {
     this.designName,
     this.unit,
     this.areaM2,
+    this.onTitleTap,
     this.shareActions = const ShareActions(),
   });
 
@@ -29,6 +30,9 @@ class EditorScreen extends StatefulWidget {
   /// Number of the flat on its floor, and its area: sent along when sharing.
   final int? unit, areaM2;
   final ShareActions shareActions;
+
+  /// Opens whatever can be changed about the flat itself, such as its name.
+  final VoidCallback? onTitleTap;
 
   /// Owned by this screen from here on.
   final EditorController controller;
@@ -111,7 +115,31 @@ class _EditorScreenState extends State<EditorScreen> {
     final density = tight ? VisualDensity.compact : VisualDensity.standard;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: widget.onTitleTap == null
+            ? Text(widget.title)
+            : Tooltip(
+                message: 'اسم الشقة واتجاهها',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: widget.onTitleTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.title,
+                            overflow: TextOverflow.ellipsis,
+                            style: tight ? const TextStyle(fontSize: 14) : null,
+                          ),
+                        ),
+                        const Icon(Icons.arrow_drop_down, size: 20, color: AppColors.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
         titleSpacing: tight ? 0 : null,
         leadingWidth: tight ? 44 : null,
         actions: [

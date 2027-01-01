@@ -332,17 +332,21 @@ class PlacementRules {
       final at = e.at + e.inward * type.d / 2;
       final length = e.to - e.from;
       if (length < type.w - kEps) continue;
+      final slack = length - type.w;
+      // Stepped from both ends, so a mirrored flat is searched at mirrored places.
       for (var s = 0.0; ; s += 5) {
-        final last = s >= length - type.w;
-        final along = e.from + type.w / 2 + (last ? length - type.w : s);
-        final item = PlacedItem(
-          id: id,
-          type: type,
-          x: e.vertical ? at : along,
-          y: e.vertical ? along : at,
-          quarterTurns: turns,
-        );
-        consider(item, _wallCost(item, e, room));
+        final last = s >= slack;
+        for (final off in last ? [slack] : {s, slack - s}) {
+          final along = e.from + type.w / 2 + off;
+          final item = PlacedItem(
+            id: id,
+            type: type,
+            x: e.vertical ? at : along,
+            y: e.vertical ? along : at,
+            quarterTurns: turns,
+          );
+          consider(item, _wallCost(item, e, room));
+        }
         if (last) break;
       }
     }

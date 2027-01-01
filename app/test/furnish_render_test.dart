@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:oda_w_sala/src/core/design.dart';
 import 'package:oda_w_sala/src/core/furnish.dart';
+import 'package:oda_w_sala/src/core/plan.dart';
 import 'package:oda_w_sala/src/editor/editor_controller.dart';
 import 'package:oda_w_sala/src/editor/plan_canvas.dart';
 
@@ -29,7 +30,10 @@ void main() {
     addTearDown(tester.view.reset);
     final catalog = loadCatalog();
     final key = GlobalKey();
-    for (final plan in planVariants().entries) {
+    for (final plan in {
+      ...planVariants(),
+      ...indexedPlans(flips: const [PlanFlip.none]),
+    }.entries) {
       for (final style in furnishStyles) {
         final name = '${style.id}_${plan.key.replaceAll(' ', '_')}';
         if (only != null && !name.contains(only)) continue;

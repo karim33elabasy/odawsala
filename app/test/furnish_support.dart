@@ -50,3 +50,16 @@ Map<String, ApartmentPlan> planVariants() {
     ),
   };
 }
+
+/// Every plan in the index, in each of the orientations a flat of it can have.
+Map<String, ApartmentPlan> indexedPlans({List<PlanFlip> flips = PlanFlip.values}) {
+  final index = readJson('assets/plans/index.json');
+  return {
+    for (final e in index['plans'] as List)
+      for (final f in flips)
+        '${e['id']}${f.x ? ' flipped x' : ''}${f.y ? ' flipped y' : ''}': ApartmentPlan.fromJson(
+          e['id'] as String,
+          readJson(e['asset'] as String),
+        ).flipped(f),
+  };
+}
