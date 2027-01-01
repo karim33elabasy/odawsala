@@ -11,3 +11,6 @@ unity/[Uu]serSettings/
 unity/*.csproj
 unity/*.sln
 unity/*.slnx
+
+# Agent worktrees
+.claude/worktrees/
