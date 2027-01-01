@@ -188,6 +188,60 @@ class PlacementRules {
   /// Turns that put a piece's back (+y at rest) towards the wall behind [e].
   static int _backTo(Edge e) => e.vertical ? (e.inward > 0 ? 1 : 3) : (e.inward > 0 ? 2 : 0);
 
+  /// The same, for code that lays out whole rooms.
+  static int backTo(Edge e) => _backTo(e);
+
+  /// Doors, passages and windows that [room] has.
+  List<Opening> openingsOf(Room room) => [
+    for (final o in plan.openings)
+      if (plan.roomsBeside(o).contains(room)) o,
+  ];
+
+  /// Where [room] is open to the next room with no wall between them.
+  List<Edge> openSidesOf(Room room) => [
+    for (final e in room.outline.edges)
+      for (final other in plan.rooms)
+        if (other != room)
+          for (final f in other.outline.edges)
+            if (f.vertical == e.vertical &&
+                (f.at - e.at).abs() < 1 &&
+                math.min(e.to, f.to) - math.max(e.from, f.from) > 1)
+              Edge(
+                vertical: e.vertical,
+                at: e.at,
+                from: math.max(e.from, f.from),
+                to: math.min(e.to, f.to),
+                inward: e.inward,
+              ),
+  ];
+
+  /// Floor of [room] that people walk through to get in and out: door swings,
+  /// the way through passages and sliding doors, and its open sides. A sliding
+  /// door only opens half, so its way is [slack] narrower at both ends.
+  List<RectCm> walkwaysOf(Room room, {double slack = 10}) => [
+    for (final c in plan.doorClearances)
+      if (_belongsTo(c, room)) c.rect,
+    for (final c in plan.slidingWalkways)
+      if (_belongsTo(c, room))
+        plan.runsAlongY(c.door)
+            ? RectCm(c.rect.x0, c.rect.y0 + slack, c.rect.x1, c.rect.y1 - slack)
+            : RectCm(c.rect.x0 + slack, c.rect.y0, c.rect.x1 - slack, c.rect.y1),
+    for (final e in openSidesOf(room))
+      e.vertical
+          ? RectCm(
+              math.min(e.at, e.at + e.inward * ApartmentPlan.walkwayCm),
+              e.from,
+              math.max(e.at, e.at + e.inward * ApartmentPlan.walkwayCm),
+              e.to,
+            )
+          : RectCm(
+              e.from,
+              math.min(e.at, e.at + e.inward * ApartmentPlan.walkwayCm),
+              e.to,
+              math.max(e.at, e.at + e.inward * ApartmentPlan.walkwayCm),
+            ),
+  ];
+
   /// The nearest place where the piece may stand, up to [reach] cm away.
   PlacedItem? settle(PlacedItem item, List<PlacedItem> others, {int reach = 80}) {
     const step = 10;

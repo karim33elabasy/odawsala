@@ -4,6 +4,7 @@ import '../core/catalog.dart';
 import '../core/design.dart';
 import '../core/doors.dart';
 import '../core/floors.dart';
+import '../core/furnish.dart';
 import '../core/geometry.dart';
 import '../core/placement.dart';
 import '../core/plan.dart';
@@ -413,6 +414,66 @@ class EditorController extends ChangeNotifier {
     if (item == null) return;
     final fits = _settled(rules.rest(item.reset(), _design.items));
     fits == null ? _say('المقاس الأصلي مش هيكفي هنا') : _replace(fits);
+  }
+
+  // Ready-made furnishing -------------------------------------------------
+
+  /// How many pieces stand in the room [roomId], or in the whole flat.
+  int countIn(String? roomId) {
+    if (roomId == null) return _design.items.length;
+    final room = plan.roomById(roomId);
+    return _design.items.where((i) => rules.roomOf(i) == room).length;
+  }
+
+  /// Furnishes every room in [style], in place of whatever stands there.
+  void furnishAll(FurnishStyle style) {
+    final next = furnish(plan, catalog, _design, style);
+    _swap(
+      next,
+      next.items.isEmpty
+          ? 'ستايل «${style.nameAr}» ملقاش مكان لحاجة في الشقة دي'
+          : 'الشقة اتفرشت «${style.nameAr}»: ${next.items.length} قطعة. غيّر فيها براحتك، ولو مش عاجباك دوس رجوع',
+    );
+  }
+
+  /// Furnishes one room in [style], in place of whatever stands in it.
+  void furnishRoom(String roomId, FurnishStyle style) {
+    final room = plan.roomById(roomId);
+    if (room == null || !room.furnishable) return;
+    final next = furnish(plan, catalog, _design, style, only: room);
+    final added = next.items.where((i) => rules.roomOf(i) == room).length;
+    if (added == 0 && countIn(roomId) == 0) {
+      return _say('ستايل «${style.nameAr}» مفيهوش حاجة لـ${room.nameAr}');
+    }
+    _selectedRoomId = roomId;
+    _swap(next, '${room.nameAr} اتفرشت «${style.nameAr}»: $added قطعة');
+  }
+
+  /// Takes every piece out of one room.
+  void clearRoom(String roomId) {
+    final room = plan.roomById(roomId);
+    if (room == null) return;
+    final removed = countIn(roomId);
+    if (removed == 0) return _say('${room.nameAr} فاضية أصلًا');
+    _swap(emptied(plan, _design, only: room), 'اتشال $removed قطعة من ${room.nameAr}');
+  }
+
+  /// Takes every piece out of the flat. Walls and floors stay as they are.
+  void clearAll() {
+    final removed = _design.items.length;
+    if (removed == 0) return _say('الشقة فاضية أصلًا');
+    _swap(emptied(plan, _design), 'اتشال العفش كله: $removed قطعة');
+  }
+
+  /// One undoable step that changes many pieces at once.
+  void _swap(Design next, String notice) {
+    _dragged = null;
+    _resizing = false;
+    _selectedId = null;
+    _doorId = null;
+    _inspecting = false;
+    _notice = notice;
+    _commit(next);
   }
 
   // Walls and floors ------------------------------------------------------
