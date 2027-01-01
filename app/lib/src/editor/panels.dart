@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/catalog.dart';
 import '../core/floors.dart';
+import '../core/furnish.dart';
 import '../theme.dart';
 import 'color_picker.dart';
 import 'editor_controller.dart';
@@ -214,6 +215,19 @@ class _FurnitureTabState extends State<_FurnitureTab> with AutomaticKeepAliveCli
     ];
     return Row(
       children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 10),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            icon: const Icon(Icons.auto_fix_high, size: 18),
+            label: const Text('افرشها لي', style: TextStyle(fontWeight: FontWeight.w700)),
+            onPressed: () => showFurnishSheet(context, _c),
+          ),
+        ),
         IconButton(icon: const Icon(Icons.search), tooltip: 'دوّر', onPressed: () => _search(true)),
         Expanded(
           child: ListView.separated(
@@ -283,6 +297,130 @@ class _FurnitureCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// Lets the user pick a ready style for the whole flat or the chosen room,
+/// or empty it.
+Future<void> showFurnishSheet(BuildContext context, EditorController controller) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.card,
+      builder: (_) => _FurnishSheet(controller: controller),
+    );
+
+class _FurnishSheet extends StatelessWidget {
+  const _FurnishSheet({required this.controller});
+
+  final EditorController controller;
+
+  static const _icons = {
+    'newlyweds': Icons.favorite_outline,
+    'modern': Icons.weekend_outlined,
+    'classic': Icons.chair_outlined,
+    'family': Icons.family_restroom_outlined,
+  };
+
+  /// Replacing what the user put there is worth one question; undo does the rest.
+  Future<void> _apply(BuildContext context, FurnishStyle style) async {
+    final roomId = controller.selectedRoomId;
+    final room = roomId == null ? null : controller.plan.roomById(roomId);
+    final count = controller.countIn(roomId);
+    if (count > 0) {
+      final where = room?.nameAr ?? 'الشقة';
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('نبدّل العفش الموجود؟'),
+          content: Text(
+            '$where فيها $count قطعة، هيتشالوا ويتحط مكانهم فرش «${style.nameAr}». '
+            'لو غيّرت رأيك دوس رجوع.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('سيبها زي ما هي')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('بدّل')),
+          ],
+        ),
+      );
+      if (go != true) return;
+    }
+    if (!context.mounted) return;
+    Navigator.pop(context);
+    roomId == null ? controller.furnishAll(style) : controller.furnishRoom(roomId, style);
+  }
+
+  void _empty(BuildContext context) {
+    final roomId = controller.selectedRoomId;
+    Navigator.pop(context);
+    roomId == null ? controller.clearAll() : controller.clearRoom(roomId);
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final roomId = controller.selectedRoomId;
+          final room = roomId == null ? null : controller.plan.roomById(roomId);
+          final count = controller.countIn(roomId);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text('افرشها لي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 2, 16, 6),
+                child: Text(
+                  'اختار ستايل وإحنا نرصّ العفش، وبعدها حرّك وغيّر اللي يعجبك',
+                  style: TextStyle(color: AppColors.muted),
+                ),
+              ),
+              _RoomChips(controller: controller),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  children: [
+                    for (final style in furnishStyles)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(12),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            leading: Icon(_icons[style.id] ?? Icons.auto_fix_high, color: AppColors.primary),
+                            title: Text(style.nameAr, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text(style.descriptionAr),
+                            trailing: const Icon(Icons.chevron_left),
+                            onTap: () => _apply(context, style),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: TextButton.icon(
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  label: Text(room == null ? 'فضّي الشقة كلها' : 'فضّي ${room.nameAr}'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                  onPressed: count == 0 ? null : () => _empty(context),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     ),
   );
