@@ -80,6 +80,29 @@ class PlacedItem {
   /// The same piece as it comes in the catalogue.
   PlacedItem reset() => PlacedItem(id: id, type: type.base, x: x, y: y, quarterTurns: quarterTurns);
 
+  /// The mirror image of this piece in a flat mirrored by [by] within
+  /// [within]. A piece with a side, like the L-shaped sofa, gets the other one.
+  PlacedItem flipped(PlanFlip by, RectCm within) {
+    if (by.isNone) return this;
+    final at = by.point(x, y, within);
+    final side = by.x == by.y
+        ? null
+        : type.optionList.where((o) => o.id == 'side' && !o.isLength).firstOrNull;
+    return PlacedItem(
+      id: id,
+      type: side == null
+          ? type
+          : type.withOption(side, side.first + (type.options[side.id] == side.first ? 1 : 0)),
+      x: at.x,
+      y: at.y,
+      // Mirroring one axis reverses the turn; mirroring y also turns the back round.
+      quarterTurns: ((by.x == by.y ? quarterTurns : -quarterTurns) + (by.y ? 2 : 0)) % 4,
+      color: color,
+      material: material,
+      accents: accents,
+    );
+  }
+
   bool get customised => type.customised || color != null || material != null || accents.isNotEmpty;
 
   Map<String, dynamic> toJson() => {
@@ -122,6 +145,7 @@ class Design {
     this.wallColors = const {},
     this.floors = const {},
     this.doors = const {},
+    this.flip = PlanFlip.none,
   });
 
   static const int defaultWallColor = 0xFFF2EDE3;
@@ -133,6 +157,27 @@ class Design {
 
   /// Doors whose swing the user set, by opening id.
   final Map<String, DoorSwing> doors;
+
+  /// The orientation of the flat the pieces stand in: their coordinates are
+  /// those of `plan.flipped(flip)`.
+  final PlanFlip flip;
+
+  /// This design in a flat of orientation [to]: pieces, and the doors the user
+  /// set, become mirror images. Colours and floors go by room and stay.
+  /// [plan] is the design's plan in any orientation.
+  Design flippedTo(PlanFlip to, ApartmentPlan plan) {
+    final by = flip.to(to);
+    if (by.isNone) return this;
+    final walls = {for (final o in plan.openings) o.id: plan.runsAlongY(o)};
+    return Design(
+      planId: planId,
+      items: [for (final i in items) i.flipped(by, plan.bounds)],
+      wallColors: wallColors,
+      floors: floors,
+      doors: {for (final e in doors.entries) e.key: e.value.flipped(by, walls[e.key] ?? false)},
+      flip: to,
+    );
+  }
 
   int wallColor(String roomId) => wallColors[roomId] ?? defaultWallColor;
   Floor floorOf(Room room) => floors[room.id] ?? Floor.defaultFor(room.type);
@@ -149,11 +194,13 @@ class Design {
     wallColors: wallColors ?? this.wallColors,
     floors: floors ?? this.floors,
     doors: doors ?? this.doors,
+    flip: flip,
   );
 
   Map<String, dynamic> toJson() => {
     'schema': 'oda-w-sala-design/1',
     'plan': planId,
+    if (!flip.isNone) 'flip': flip.toJson(),
     'walls': {for (final e in wallColors.entries) e.key: toHex(e.value)},
     'floors': {for (final e in floors.entries) e.key: e.value.toJson()},
     'doors': {for (final e in doors.entries) e.key: e.value.toJson()},
@@ -165,6 +212,7 @@ class Design {
     if (j['schema'] != 'oda-w-sala-design/1') throw FormatException('Unknown design: ${j['schema']}');
     return Design(
       planId: j['plan'] as String,
+      flip: PlanFlip.fromJson(j['flip'] as Map<String, dynamic>?),
       wallColors: {
         for (final e in (j['walls'] as Map<String, dynamic>).entries) e.key: parseHex(e.value as String),
       },

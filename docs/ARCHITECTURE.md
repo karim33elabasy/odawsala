@@ -79,7 +79,7 @@ moves the piece itself (it only shows the door areas): it shows the snapped posi
 
 - Walls and rooms must be parallel to x or y; other plans are refused when loading.
 - Furniture turns in 90° steps.
-- One design is kept per plan, on the device only.
+- Designs are kept on the device only.
 
 ## Third-party
 
@@ -101,3 +101,31 @@ the L-shaped sofa. They reach the design's builder and the footprint, and are sa
 the size.
 
 Only metals and mirrors reflect their surroundings in 3D; everything else is matte.
+
+## Mirrored flats
+
+The flats of a floor are mirror images of one plan. `PlanFlip` (`x`: left-right, `y`:
+front-back) names an orientation, and `ApartmentPlan.flipped(flip)` gives the plan in it:
+rooms, walls, columns and openings mirrored within the plan's bounds, ids kept. A flip is
+always counted from the plan file, so `flipped` does not add up. Scene, placement rules,
+door swings and the messages to Unity read the plan object and need to know nothing more.
+
+`assets/plans/index.json` says which flat gets which orientation: `units_per_floor`
+(default 4) and `unit_flips`, one `[x, y]` pair per flat in the order they are numbered
+(default none, x, y, both). `PlanSummary.flipForUnit(n)` and `floorOfUnit(n)` read them;
+flats count from 1. `generation` (`new` or `old`) and `bedrooms` describe the model.
+
+A `Design` records its `flip`, and its coordinates are those of the flipped plan. Old
+saves have no `flip` and mean the plan as drawn. `Design.flippedTo` moves a design to
+another orientation: positions are mirrored, turns reversed (x: `t → -t`, y: `t → 2 - t`),
+a piece with a `side` option gets the other side, and doors the user set keep opening
+towards the same room and wall. Where `DoorSwing.assumed` has no reason to prefer one way,
+it picks the mirror image of what it picks in the plan as drawn.
+
+## Saved designs
+
+A `Project` (`lib/src/projects`) is a named design with the flat number it was made for.
+`ProjectStore` keeps each under `project.<id>` and the ids under `projects.index`, so the
+save at every change writes one entry. Entries that cannot be read are skipped and left
+in storage. The first listing turns a `design.<planId>` key, from when there was one
+design per plan, into a project and leaves the old key alone.
